@@ -1,0 +1,119 @@
+<div id="app">
+  <canvas id="view" tabindex="0" aria-label="Interactive 3D view of Mount Fuji"></canvas>
+
+  <div id="hud" aria-live="off">
+    <div class="h-main"><span id="hDate">—</span> · <span id="hTime">—</span> <small style="font-size:11px;letter-spacing:.12em;opacity:.75">JST</small></div>
+    <div class="h-row"><span><b>季節</b><span id="hSeason">—</span></span><span><b>Sun</b><span id="hSun">—</span></span><span><b>Moon</b><span id="hMoon">—</span></span><span><b>天気</b><span id="hWeather">—</span></span></div>
+    <div class="h-row"><span><b>Eruption</b><span id="hErupt">dormant</span></span><span><b>Altitude</b><span id="hAlt">—</span></span><span><b>fps</b><span id="hFps">—</span></span></div>
+  </div>
+  <div id="hypo" hidden>Hypothetical simulation · 仮想シミュレーション</div>
+  <div id="toast" role="status"></div>
+
+  <div id="divider" hidden></div>
+  <div class="vlabel" id="vlA" hidden></div><div class="vlabel" id="vlB" hidden></div><div class="vlabel" id="vlC" hidden></div><div class="vlabel" id="vlD" hidden></div>
+
+  <div class="bar" id="compareBar" hidden>
+    <div class="row"><label for="cmpMode">Compare</label>
+      <select id="cmpMode"><option value="1">Two times</option><option value="2">Two seasons</option><option value="3">Four seasons 2×2</option></select></div>
+    <div class="row" id="cmpTimeRow"><label for="cmpTime">Right side</label><input type="range" id="cmpTime" min="0" max="24" step="0.05" value="23"><output id="cmpTimeOut">23:00</output></div>
+    <div class="row" id="cmpMonthRow" hidden><label for="cmpMonth">Right side</label><input type="range" id="cmpMonth" min="0" max="11.99" step="0.01" value="0.65"><output id="cmpMonthOut">Jan</output></div>
+    <button class="btn" id="cmpExit" type="button">Exit · Esc</button>
+  </div>
+
+  <div class="bar quiet" id="photoBar" hidden>
+    <div class="row"><label for="phEv">Exposure</label><input type="range" id="phEv" min="-3" max="3" step="0.05" value="0"><output id="phEvOut">0.0 EV</output></div>
+    <div class="row"><label for="phFov">Field of view</label><input type="range" id="phFov" min="8" max="90" step="1" value="46"><output id="phFovOut">46°</output></div>
+    <div class="row"><label for="phDof">Depth of field</label><input type="range" id="phDof" min="0" max="1" step="0.01" value="0"><output id="phDofOut">off</output></div>
+    <div class="row"><label for="phFocus">Focus</label><input type="range" id="phFocus" min="0" max="1" step="0.001" value="0.55"><output id="phFocusOut">—</output></div>
+    <button class="btn" id="phExit" type="button">Exit · Esc</button>
+  </div>
+
+  <aside id="panel" aria-label="Controls">
+    <div class="p-head">
+      <div class="p-title">富士山<small>Mount Fuji</small></div>
+      <button class="icon" id="pToggle" type="button" aria-label="Collapse panel" title="Collapse panel">▾</button>
+    </div>
+    <div class="p-body">
+      <details open>
+        <summary>時 <span>Time of day</span></summary>
+        <div class="sec">
+          <div class="row" style="justify-content:space-between"><div class="big" id="tBig">06:12</div><div class="sub" id="tSub">sunrise —</div></div>
+          <div class="row"><input type="range" id="time" min="0" max="24" step="0.01" value="6.2" aria-label="Time of day"></div>
+          <div class="row"><button class="btn strong" id="play" type="button" style="flex:0 0 74px">▶ Play</button>
+            <select id="speed" aria-label="Time speed"></select></div>
+        </div>
+      </details>
+      <details open>
+        <summary>季節 <span>Season</span></summary>
+        <div class="sec">
+          <div class="row"><label for="month">Month</label><input type="range" id="month" min="0" max="11.99" step="0.01" value="3.33"><output id="monthOut">Apr</output></div>
+          <div class="grid g4" id="seasons">
+            <button class="btn" data-s="spring" type="button">春<br>Spring</button><button class="btn" data-s="summer" type="button">夏<br>Summer</button>
+            <button class="btn" data-s="autumn" type="button">秋<br>Autumn</button><button class="btn" data-s="winter" type="button">冬<br>Winter</button>
+          </div>
+        </div>
+      </details>
+      <details open>
+        <summary>天気 <span>Weather &amp; wind</span></summary>
+        <div class="sec">
+          <div class="grid g3" id="weathers"></div>
+          <div class="row"><label for="windDir">Wind from</label><input type="range" id="windDir" min="0" max="359" step="1" value="250"><output id="windDirOut">WSW</output></div>
+          <div class="row"><label for="windStr">Strength</label><input type="range" id="windStr" min="0" max="1" step="0.01" value="0.25"><output id="windStrOut">25%</output></div>
+        </div>
+      </details>
+      <details>
+        <summary>噴火 <span>Eruption</span></summary>
+        <div class="sec">
+          <div class="row"><label for="erStyle">Style</label><select id="erStyle"></select></div>
+          <div class="grid">
+            <button class="btn strong" id="erStart" type="button">Start eruption</button>
+            <button class="btn" id="erReset" type="button">Reset landscape</button>
+          </div>
+          <div id="erStage">Dormant · 静穏</div>
+          <div class="tl"><div class="ticks" id="erTicks"></div><input type="range" id="erTime" min="0" max="300" step="0.1" value="0" aria-label="Eruption timeline"></div>
+          <div class="row"><label for="erSpeed">Speed</label><select id="erSpeed"></select></div>
+          <div class="row"><label for="erInt">Intensity</label><input type="range" id="erInt" min="0.3" max="1.6" step="0.01" value="1"><output id="erIntOut">100%</output></div>
+          <label class="chk"><input type="checkbox" id="erKeep" checked> Keep the aftermath (lava fields, ash)</label>
+          <div class="note">Fuji's summit crater has not erupted for over 2,000 years; later eruptions opened on the flanks. Styles A and B follow the 1707 Hōei and 864 Jōgan events. C is a what-if.</div>
+        </div>
+      </details>
+      <details open>
+        <summary>視点 <span>Camera</span></summary>
+        <div class="sec">
+          <div class="grid" id="presets"></div>
+          <div class="grid g4">
+            <button class="btn" id="mFly" type="button">Free-fly</button><button class="btn" id="mTour" type="button">Cinematic</button>
+            <button class="btn" id="mCmp" type="button">Compare</button><button class="btn" id="mPhoto" type="button">Photo</button>
+          </div>
+        </div>
+      </details>
+      <details>
+        <summary>表示 <span>Display</span></summary>
+        <div class="sec">
+          <div class="row"><label for="quality">Quality</label><select id="quality"></select></div>
+          <div class="grid">
+            <label class="chk"><input type="checkbox" id="tgClouds" checked> Clouds</label>
+            <label class="chk"><input type="checkbox" id="tgStars" checked> Stars</label>
+            <label class="chk"><input type="checkbox" id="tgClimbers" checked> Climbers' lights</label>
+            <label class="chk"><input type="checkbox" id="tgFireworks"> Fireworks</label>
+            <label class="chk"><input type="checkbox" id="tgSound"> Sound</label>
+            <label class="chk"><input type="checkbox" id="tgFlare" checked> Lens flare</label>
+          </div>
+          <div class="row"><label for="exag">Vertical ×</label><input type="range" id="exag" min="1" max="3" step="0.05" value="1"><output id="exagOut">1.0×</output></div>
+        </div>
+      </details>
+      <details>
+        <summary>操作 <span>Shortcuts</span></summary>
+        <div class="sec">
+          <div class="note">
+            Drag to orbit · right-drag or two fingers to pan · wheel or pinch to zoom.<br>
+            <kbd>1</kbd>–<kbd>4</kbd> seasons · <kbd>T</kbd> play / pause · <kbd>[</kbd> <kbd>]</kbd> ±1 hour · <kbd>E</kbd> eruption · <kbd>C</kbd> cinematic · <kbd>V</kbd> compare · <kbd>F</kbd> free-fly · <kbd>P</kbd> photo · <kbd>H</kbd> hide UI · <kbd>Esc</kbd> exit mode.<br>
+            Free-fly: <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> move · drag to look · <kbd>Space</kbd> / <kbd>Shift</kbd> up / down · wheel changes speed.
+          </div>
+        </div>
+      </details>
+    </div>
+  </aside>
+
+  <div id="loading"><div class="ld"><div class="ld-title">富士山</div><div class="ld-sub">Mount Fuji</div><div id="loadmsg">Preparing…</div></div></div>
+</div>

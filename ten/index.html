@@ -1,0 +1,1198 @@
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>10</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Comic+Neue:wght@400;700&family=Press+Start+2P&family=VT323&display=swap">
+<style>
+/* Layout: a chunky CRT "game cabinet" — HUD strip, room view + notebook screen, answer pad + hint/inventory. One deliberate retro look, single theme. */
+:root{
+  --bg:#1c1e14;          /* dark olive cabinet */
+  --frame:#3a3d2a;
+  --wall:#d3db78;        /* sickly fluorescent wall */
+  --wall-dk:#8ea544;
+  --paper:#fbfbf2;
+  --rule:#9cc3e6;
+  --ink:#111111;
+  --red:#e3141b;
+  --yellow:#ffe93a;
+  --hint:#c8f26a;
+  --font-ui:"Comic Sans MS","Comic Neue","Chalkboard SE","Marker Felt",cursive;
+  --font-digi:"VT323",ui-monospace,"Courier New",monospace;
+  --font-pix:"Press Start 2P",ui-monospace,"Courier New",monospace;
+  color-scheme:dark;
+}
+html,body{height:100%}
+body{
+  background:var(--bg);
+  background-image:repeating-conic-gradient(#202317 0 25%, #1a1c12 0 50%);
+  background-size:48px 48px;
+  color:var(--paper);
+  font-family:var(--font-ui);
+  font-size:16px;
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+button{font-family:inherit;cursor:pointer}
+button:focus-visible{outline:4px solid var(--yellow);outline-offset:2px}
+
+#app{
+  max-width:1180px;margin:0 auto;
+  padding-left:max(16px, env(safe-area-inset-left, 0px));
+  padding-right:max(16px, env(safe-area-inset-right, 0px));
+  padding-block:12px 20px;
+  display:grid;gap:12px;
+}
+
+/* ---------- HUD ---------- */
+.hud{display:grid;grid-template-columns:auto 1fr auto;gap:12px;align-items:stretch}
+.daybox{
+  background:#000;border:4px solid #444;border-style:inset;
+  padding:4px 14px 6px;min-width:200px;
+}
+.daybox .digi{font-family:var(--font-digi);color:var(--red);font-size:2.6rem;line-height:1;
+  text-shadow:0 0 6px rgba(255,20,20,.8), 2px 2px 0 #400;letter-spacing:1px;font-variant-numeric:tabular-nums}
+.daybox .left{font-family:var(--font-digi);color:#ff7a5c;font-size:1.25rem;letter-spacing:1px}
+.logo{display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap}
+.logo .ten{font-family:var(--font-ui);font-weight:700;font-size:2.4rem;color:var(--red);
+  text-shadow:2px 2px 0 #000,4px 4px 0 #000;transform:rotate(-4deg)}
+.logo .room{font-family:var(--font-pix);font-size:.6rem;color:var(--wall);letter-spacing:1px}
+.toggles{display:flex;gap:6px}
+.tog{background:#000;color:var(--wall);border:2px solid var(--wall);font-family:var(--font-pix);font-size:.55rem;padding:6px 8px}
+.tog[aria-pressed="false"]{color:#777;border-color:#555;text-decoration:line-through}
+.prog{background:var(--wall);border:4px solid #000;padding:6px 10px;min-width:260px;color:var(--ink)}
+.prog .lbl{font-weight:700;font-size:.95rem;letter-spacing:.06em;text-transform:uppercase;display:flex;justify-content:space-between}
+.prog .lbl b{color:var(--red);font-family:var(--font-digi);font-size:1.5rem;line-height:.8}
+.bar{height:22px;background:#000;border:3px solid #000;margin-top:4px;position:relative;overflow:hidden}
+.bar i{display:block;height:100%;width:0;background:repeating-linear-gradient(45deg,#e3141b 0 10px,#ff5a3a 10px 20px);
+  transition:width .6s steps(6)}
+.bar .ticks{position:absolute;inset:0;background:repeating-linear-gradient(90deg,transparent 0 calc(15% - 2px),#000 calc(15% - 2px) 15%)}
+
+/* ---------- Stage ---------- */
+.stage{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:12px}
+.view{background:#000;border:6px ridge #6b6f4a;position:relative;display:grid;align-content:start}
+.canvas-wrap{position:relative}
+#room{display:block;width:100%;aspect-ratio:16/10;max-width:100%;image-rendering:pixelated;image-rendering:crisp-edges;cursor:crosshair}
+.canvas-wrap::after{content:"";position:absolute;inset:0;pointer-events:none;
+  background:repeating-linear-gradient(0deg,rgba(0,0,0,.18) 0 1px,transparent 1px 3px)}
+#dayCard{position:absolute;inset:0;display:grid;place-items:center;pointer-events:none;opacity:0}
+#dayCard span{font-family:var(--font-digi);font-size:clamp(3rem,10vw,6rem);color:var(--red);background:#000;padding:0 18px;border:4px solid var(--red);
+  text-shadow:0 0 10px #f00}
+#dayCard.show{animation:card 1.5s steps(8) forwards}
+@keyframes card{0%{opacity:0}10%{opacity:1}75%{opacity:1}100%{opacity:0}}
+#objects{display:flex;flex-wrap:wrap;gap:6px;padding:8px;background:#111;border-top:4px solid #000}
+.obj{background:#000;color:var(--yellow);border:2px solid #333;font-weight:700;font-size:.95rem;padding:4px 8px}
+.obj:hover:not(:disabled){background:var(--yellow);color:#000}
+.obj:disabled{opacity:.45;cursor:not-allowed}
+.obj.done{color:#777;text-decoration:line-through;opacity:.6}
+
+.screen{
+  background-color:var(--paper);color:var(--ink);
+  background-image:linear-gradient(90deg,transparent 38px,#f19a9a 38px 40px,transparent 40px),
+    repeating-linear-gradient(180deg,transparent 0 27px,var(--rule) 27px 28px);
+  border:4px solid #000;box-shadow:6px 6px 0 #000;
+  padding:14px 16px 16px 52px;min-width:0;min-height:360px;max-height:560px;overflow:auto;
+  line-height:28px;
+}
+.screen h2{font-family:var(--font-pix);font-size:.85rem;color:var(--red);margin:0 0 8px;line-height:1.6}
+.screen p{margin:0 0 10px}
+.screen .src{font-family:var(--font-pix);font-size:.6rem;color:#fff;background:#000;display:inline-block;padding:4px 8px;line-height:1.5;margin-bottom:6px}
+.screen .intro{font-style:italic;color:#444}
+.passage{margin:6px 0 10px;padding:6px 12px;background:#fffbe0;border:3px dashed #000;font-size:1.05rem;line-height:1.6}
+.skill{display:inline-block;font-family:var(--font-pix);font-size:.55rem;background:var(--red);color:#fff;padding:4px 7px;line-height:1.4;margin-right:6px}
+.qtext{font-weight:700;font-size:1.12rem;line-height:1.5;margin-top:4px}
+.qtext em{color:var(--red);font-style:normal;text-decoration:underline}
+.prompt{font-weight:700;color:var(--red)}
+.locks{font-family:var(--font-digi);font-size:1.4rem}
+.voice{font-family:var(--font-pix);font-size:.78rem;line-height:1.7;padding:10px 12px;margin:4px 0 10px;border:4px solid #000}
+.voice.good{background:#58f058;color:#000;animation:crunch .5s steps(3) 2}
+.voice.bad{background:#000;color:var(--red)}
+@keyframes crunch{0%{transform:scale(1.06) skewX(-6deg)}50%{transform:scale(.97) skewX(4deg)}100%{transform:none}}
+.glitch{position:relative}
+.glitch::before,.glitch::after{content:attr(data-text);position:absolute;left:12px;top:10px;right:12px;pointer-events:none}
+.glitch::before{color:#0ff;clip-path:inset(0 0 55% 0);animation:gl1 .35s steps(2) infinite}
+.glitch::after{color:#f0f;clip-path:inset(55% 0 0 0);animation:gl2 .45s steps(2) infinite}
+@keyframes gl1{0%{transform:translate(-3px,1px)}100%{transform:translate(3px,-1px)}}
+@keyframes gl2{0%{transform:translate(3px,0)}100%{transform:translate(-4px,1px)}}
+.tip{background:#ffe0e0;border:3px solid var(--red);padding:6px 10px;font-weight:700;line-height:1.5;margin-bottom:10px}
+.why{line-height:1.5;margin-bottom:10px}
+.found{font-weight:700;line-height:1.5}
+.found b{color:var(--red)}
+.loss{font-family:var(--font-digi);font-size:1.8rem;color:var(--red);line-height:1.1}
+.cont{font-family:var(--font-pix);font-size:.7rem;background:var(--yellow);color:#000;border:4px solid #000;box-shadow:4px 4px 0 #000;padding:12px 14px;margin-top:4px}
+.cont:active{transform:translate(3px,3px);box-shadow:1px 1px 0 #000}
+
+/* ---------- Bottom panel ---------- */
+.bottom{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:12px}
+.answers{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.ans{display:flex;align-items:center;gap:10px;text-align:left;min-height:78px;padding:8px 12px;
+  border:4px solid #000;box-shadow:5px 5px 0 #000;color:#fff;font-weight:700;font-size:1.02rem;line-height:1.3;
+  text-shadow:1px 1px 0 #000,-1px 1px 0 #000,1px -1px 0 #000,-1px -1px 0 #000}
+.ans .k{flex:none;font-family:var(--font-pix);font-size:.8rem;background:#000;color:#fff;padding:8px 6px;text-shadow:none}
+.ans span:last-child{min-width:0}
+.ans[data-k="0"]{background:#d42020}
+.ans[data-k="1"]{background:#1f4fd6}
+.ans[data-k="2"]{background:#178a2a}
+.ans[data-k="3"]{background:#d97a00}
+.ans:hover:not(:disabled){filter:brightness(1.15);transform:translate(-1px,-1px)}
+.ans:active:not(:disabled){transform:translate(4px,4px);box-shadow:1px 1px 0 #000}
+.ans:disabled{cursor:default;filter:grayscale(.85) brightness(.55)}
+.ans.right{filter:none!important;outline:5px solid #58f058;outline-offset:-2px}
+.ans.picked-wrong{filter:none!important;outline:5px dashed #fff;outline-offset:-2px;animation:shake .4s steps(4)}
+@keyframes shake{25%{transform:translateX(-6px)}50%{transform:translateX(6px)}75%{transform:translateX(-4px)}}
+.side{display:grid;gap:10px;grid-template-rows:auto 1fr}
+.hint{background:#000;border:3px solid var(--hint);color:var(--hint);padding:8px 12px;font-family:var(--font-digi);font-size:1.35rem;line-height:1.15;min-height:96px}
+.hint b{display:block;font-family:var(--font-pix);font-size:.55rem;color:#fff;margin-bottom:6px;letter-spacing:1px}
+.hint p{margin:0;animation:flick 6s steps(1) infinite}
+@keyframes flick{0%,92%,96%{opacity:1}94%{opacity:.25}}
+.inv{background:var(--wall);color:var(--ink);border:3px solid #000;padding:8px 12px}
+.inv b{font-family:var(--font-pix);font-size:.55rem}
+.inv ul{list-style:none;margin:6px 0 0;padding:0;display:grid;gap:3px}
+.inv li{font-weight:700;font-size:.95rem;line-height:1.3}
+.inv li.empty{color:#555;font-weight:400;font-style:italic}
+
+/* ---------- Overlays ---------- */
+.overlay{position:fixed;inset:0;z-index:40;display:flex;overflow:auto;
+  padding:max(16px, env(safe-area-inset-top, 0px)) max(16px, env(safe-area-inset-right, 0px)) max(16px, env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px))}
+#title{background:linear-gradient(180deg,var(--wall) 0 52%,#7d8f3b 52% 55%,transparent 55%),repeating-conic-gradient(#d9d6c8 0 25%,#a6a291 0 50%) 0 0/56px 56px;background-color:#d9d6c8}
+.tcard{position:relative;max-width:640px;width:100%;margin:auto;display:grid;gap:14px;justify-items:center;text-align:center}
+.big10{font-family:var(--font-ui);font-weight:700;font-size:clamp(7rem,30vw,12rem);line-height:.85;color:var(--red);
+  text-shadow:3px 3px 0 #000,6px 6px 0 #000,9px 9px 0 #300,12px 12px 0 #300,0 0 30px rgba(255,0,0,.4);
+  animation:wob 2.4s steps(4) infinite}
+@keyframes wob{0%,100%{transform:rotate(-3deg) skewX(2deg)}50%{transform:rotate(2deg) skewX(-3deg) scale(1.03)}}
+.marquee{font-family:var(--font-pix);font-size:.62rem;color:#000;background:var(--yellow);border:3px solid #000;padding:6px 10px;line-height:1.6}
+.start{font-family:var(--font-pix);font-size:clamp(.8rem,2.6vw,1.15rem);line-height:1.5;color:var(--red);background:var(--yellow);
+  border:none;padding:20px 26px;box-shadow:0 0 0 4px #000,8px 8px 0 4px #000;
+  clip-path:polygon(0 8px,8px 8px,8px 0,calc(100% - 8px) 0,calc(100% - 8px) 8px,100% 8px,100% calc(100% - 8px),calc(100% - 8px) calc(100% - 8px),calc(100% - 8px) 100%,8px 100%,8px calc(100% - 8px),0 calc(100% - 8px));
+  animation:blink 1s steps(2) infinite}
+.start:hover{background:#fff}
+@keyframes blink{50%{color:#000}}
+.howto{background:var(--paper);color:var(--ink);border:4px solid #000;box-shadow:6px 6px 0 #000;padding:12px 16px;text-align:left;line-height:1.45;font-size:.98rem;width:100%}
+.howto h3{font-family:var(--font-pix);font-size:.65rem;color:var(--red);margin:0 0 8px}
+.howto ul{margin:0;padding-left:20px;display:grid;gap:3px}
+.settings{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
+.set{background:#000;color:var(--wall);border:3px solid #000;box-shadow:3px 3px 0 #000;font-weight:700;padding:8px 10px;font-size:.92rem}
+.set b{color:var(--yellow)}
+.warn{font-size:.85rem;color:#fff;background:#000;padding:6px 10px;border:2px solid var(--red)}
+
+#over{background:#000}
+#over .tcard,#win .tcard{gap:12px}
+.ovtitle{font-family:var(--font-pix);font-size:clamp(1.6rem,7vw,3rem);color:var(--red);line-height:1.2;text-shadow:4px 4px 0 #400;animation:wob 1s steps(3) infinite}
+#overCharlie{width:auto;height:min(240px,32vh);image-rendering:pixelated;filter:drop-shadow(0 0 18px rgba(255,0,0,.6))}
+.report{background:var(--paper);color:var(--ink);border:4px solid #000;padding:12px 16px;line-height:1.5;text-align:left;width:100%}
+.report p{margin:0 0 6px}
+.report b{color:var(--red)}
+#win{background:radial-gradient(circle at 50% 30%,#fff 0 25%,var(--wall) 70%)}
+.wintitle{font-family:var(--font-pix);font-size:clamp(1.2rem,5.4vw,2.4rem);color:var(--red);line-height:1.3;text-shadow:3px 3px 0 #000;animation:wob 1.6s steps(3) infinite}
+.again{font-family:var(--font-pix);font-size:.9rem;background:var(--yellow);color:#000;border:4px solid #000;box-shadow:6px 6px 0 #000;padding:16px 22px}
+.again.alt{background:#fff;font-size:.6rem;padding:10px 14px}
+.row{display:flex;gap:12px;flex-wrap:wrap;justify-content:center}
+
+#flash{position:fixed;inset:0;background:#ff0000;opacity:0;pointer-events:none;z-index:60}
+#flash.on{animation:flash .55s steps(5)}
+@keyframes flash{0%{opacity:.75}100%{opacity:0}}
+
+@media (max-width:860px){
+  .stage,.bottom{grid-template-columns:minmax(0,1fr)}
+  .screen{min-height:0;max-height:none}
+  .hud{grid-template-columns:1fr 1fr}
+  .logo{grid-column:1 / -1;order:-1;justify-content:space-between}
+  .prog,.daybox{min-width:0}
+}
+@media (max-width:480px){
+  .answers{grid-template-columns:minmax(0,1fr)}
+  .ans{min-height:60px}
+  .daybox .digi{font-size:1.7rem;white-space:nowrap}
+  .daybox{padding-inline:8px}
+  .obj{font-size:.85rem}
+  .prog{padding-inline:8px}
+  .screen{padding-left:46px}
+}
+@media (prefers-reduced-motion:reduce){
+  .big10,.ovtitle,.wintitle,.start,.voice.good,.glitch::before,.glitch::after,.hint p{animation:none}
+}
+</style>
+
+<div id="app" aria-hidden="true">
+  <header class="hud">
+    <div class="daybox">
+      <div class="digi" id="dayText">DAY: 1 / 10</div>
+      <div class="left">DAYS LEFT: <span id="daysLeft">10</span></div>
+    </div>
+    <div class="logo">
+      <span class="ten">10</span>
+      <span class="room">ROOM 10 · READING &amp; ESCAPING</span>
+      <span class="toggles">
+        <button class="tog" id="tSound" aria-pressed="true">SOUND</button>
+        <button class="tog" id="tVoice" aria-pressed="true">VOICE</button>
+      </span>
+    </div>
+    <div class="prog">
+      <div class="lbl">Escape Progress <b id="pct">0%</b></div>
+      <div class="bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="barWrap"><i id="bar"></i><div class="ticks"></div></div>
+    </div>
+  </header>
+
+  <main class="stage">
+    <section class="view">
+      <div class="canvas-wrap">
+        <canvas id="room" width="320" height="200" aria-label="The classroom. Click an object to inspect it."></canvas>
+        <div id="dayCard"><span id="dayCardText">DAY 2</span></div>
+      </div>
+      <nav id="objects" aria-label="Objects to inspect"></nav>
+    </section>
+    <section class="screen" id="screen" aria-live="polite"></section>
+  </main>
+
+  <footer class="bottom">
+    <div class="answers" id="answers">
+      <button class="ans" data-k="0" disabled><span class="k">[A]</span><span class="t">—</span></button>
+      <button class="ans" data-k="1" disabled><span class="k">[B]</span><span class="t">—</span></button>
+      <button class="ans" data-k="2" disabled><span class="k">[C]</span><span class="t">—</span></button>
+      <button class="ans" data-k="3" disabled><span class="k">[D]</span><span class="t">—</span></button>
+    </div>
+    <div class="side">
+      <div class="hint"><b id="hintHead">HINT // DAY 1</b><p id="hint"></p></div>
+      <div class="inv"><b>INVENTORY</b><ul id="inv"></ul></div>
+    </div>
+  </footer>
+</div>
+
+<div class="overlay" id="title">
+  <div class="tcard">
+    <div class="big10" aria-label="10">10</div>
+    <div class="marquee">WELCOME TO ROOM 10! LEARNING IS FUN!! YOU CAN NEVER LEAVE!!!</div>
+    <button class="start" id="startBtn">ENTER THE CLASSROOM (START)</button>
+    <div class="howto">
+      <h3>HOW TO ESCAPE</h3>
+      <ul>
+        <li>The door has <b>7 locks</b>. Each correct answer gives you an item, opens a lock, and fills the Escape Progress by <b>15%</b>.</li>
+        <li>Click something in the room to inspect it. Read the clue, then pick <b>[A] [B] [C] or [D]</b>.</li>
+        <li>Every inspection costs <b>1 day</b>. A wrong answer costs an <b>extra</b> day, and there are no retries.</li>
+        <li>Skills: <b>fact vs. opinion</b>, <b>main idea</b>, and <b>context clues</b>.</li>
+        <li>Reach 100% before Day 10 ends. Or Charlie gets you.</li>
+      </ul>
+    </div>
+    <div class="settings">
+      <button class="set" id="sPenalty">Wrong answer costs: <b>2 DAYS</b></button>
+      <button class="set" id="sSound">Sound: <b>ON</b></button>
+      <button class="set" id="sVoice">Robot voice: <b>ON</b></button>
+    </div>
+    <div class="warn">Heads up: there is a jump scare with loud static. Keep the volume at about half.</div>
+  </div>
+</div>
+
+<div class="overlay" id="over" hidden>
+  <div class="tcard">
+    <canvas id="overCharlie" width="108" height="228" aria-label="Charlie"></canvas>
+    <div class="ovtitle">GAME OVER</div>
+    <div class="report" id="overReport"></div>
+    <div class="row">
+      <button class="again" id="tryBtn">TRY AGAIN</button>
+      <button class="again alt" id="menuBtn1">TITLE SCREEN</button>
+    </div>
+  </div>
+</div>
+
+<div class="overlay" id="win" hidden>
+  <div class="tcard">
+    <div class="wintitle">CONGRATULATIONS!<br>YOU ESCAPED ROOM 10!</div>
+    <div class="report" id="winReport"></div>
+    <div class="row">
+      <button class="again" id="playBtn">PLAY AGAIN</button>
+      <button class="again alt" id="menuBtn2">TITLE SCREEN</button>
+    </div>
+  </div>
+</div>
+
+<div id="flash"></div>
+
+<script>
+(function(){
+"use strict";
+
+/* =========================================================
+   CONTENT — 10 objects × 3 questions (one is picked per run)
+   s: skill (fact | main | context), t: target for fact skill
+   ========================================================= */
+const OBJECTS = [
+ {id:"chalkboard", label:"Examine Chalkboard", name:"THE CHALKBOARD",
+  intro:"Chalk dust drifts down like snow. Someone wrote on the board in shaky letters:",
+  qs:[
+   {s:"context", p:"The substitute's handwriting was so illegible that nobody could read the homework. Some letters looked like worms, and others looked like scribbles.",
+    q:'What does the word <em>illegible</em> most likely mean?',
+    c:["impossible to read","very neat and tidy","written in red chalk","extremely large"], a:0,
+    w:"The clues say nobody could read it and the letters looked like scribbles. So illegible means impossible to read."},
+   {s:"main", p:"Chalkboards were used in classrooms for more than 200 years. A teacher could write a lesson, erase it, and write a new one in seconds. Chalk was cheap, and one board could last for decades. That is why chalkboards became a classroom favorite.",
+    q:"What is the <em>main idea</em> of this paragraph?",
+    c:["Chalkboards became popular because they were quick, cheap, and long-lasting.","Chalk was cheap.","Teachers can erase a lesson in seconds.","Chalkboards are better than whiteboards."], a:0,
+    w:"Every sentence explains why chalkboards were useful. \"Chalk was cheap\" is only one detail, and the paragraph never compares chalkboards to whiteboards."},
+   {s:"fact", t:"Opinion", p:"Math class starts at 9:00. This room has 24 desks. Fractions are the most boring thing ever invented. The chalk is white.",
+    q:"Which sentence from the board is an <em>opinion</em>?",
+    c:["Math class starts at 9:00.","This room has 24 desks.","Fractions are the most boring thing ever invented.","The chalk is white."], a:2,
+    w:"\"Most boring\" is a feeling, and some people love fractions! You can check the schedule, count the desks, and look at the chalk."}
+  ]},
+ {id:"desk", label:"Search Teacher's Desk", name:"THE TEACHER'S DESK",
+  intro:"The drawer sticks, then slides open with a screech. Inside is the PRINCIPAL'S DIARY. One page is bookmarked:",
+  qs:[
+   {s:"fact", t:"Fact", p:"Monday, October 3. The fire drill lasted 12 minutes. Room 10 was the last class to get outside. I think Room 10 is the worst class in the whole school.",
+    q:"Which statement is a <em>fact</em>?",
+    c:["I think Room 10 is the worst class in the whole school.","The fire drill lasted 12 minutes.","Fire drills are a waste of time.","Room 10 students are the laziest kids ever."], a:1,
+    w:"You can prove how long the drill lasted by timing it. Words like \"I think,\" \"worst,\" and \"laziest\" signal opinions."},
+   {s:"context", p:"The principal tried to conceal the old brass key. She hid it inside a hollow book so that no one would ever find it.",
+    q:'What does <em>conceal</em> mean?',
+    c:["to hide","to break","to polish","to sell"], a:0,
+    w:"She hid it so no one would find it. That clue tells you conceal means to hide."},
+   {s:"main", p:"Our school garden had a great year. Students planted tomatoes in April. By June, the carrots and beans were ready to pick. The cafeteria even served lettuce from our garden in its salads.",
+    q:"What is the <em>main idea</em> of this diary entry?",
+    c:["Students planted tomatoes in April.","The school garden had a successful year.","The cafeteria serves salad.","Carrots grow faster than beans."], a:1,
+    w:"The first sentence gives the big idea, and the other sentences are details that support it. The diary never says carrots grow faster."}
+  ]},
+ {id:"bookshelf", label:"Inspect Bookshelf", name:"THE BOOKSHELF",
+  intro:"You pull out a dusty book. The pages smell like a basement. A paragraph is circled in red:",
+  qs:[
+   {s:"main", p:"Owls are skilled night hunters. Their huge eyes help them see in very dim light. Soft edges on their feathers let them fly almost silently. Their sharp hearing can even find a mouse moving under the snow.",
+    q:"What is the <em>main idea</em>?",
+    c:["Owls have huge eyes.","Mice like to hide under the snow.","Owls have special features that make them great night hunters.","Owls are the most beautiful birds."], a:2,
+    w:"Eyes, feathers, and hearing are all details that explain how owls hunt at night. That is the big \"umbrella\" idea."},
+   {s:"context", p:"After hiking for six hours, the campers were famished. They gobbled up every sandwich, two bags of apples, and a whole pot of soup.",
+    q:'What does <em>famished</em> mean?',
+    c:["very sleepy","extremely hungry","completely lost","really angry"], a:1,
+    w:"They ate a huge amount of food after a long hike. Famished means extremely hungry."},
+   {s:"fact", t:"Fact", p:"(A sticky note inside the cover) This book was published in 1994. It is the scariest book ever written. Everyone should read it. The cover is so ugly.",
+    q:"Which sentence on the note is a <em>fact</em>?",
+    c:["This book was published in 1994.","It is the scariest book ever written.","Everyone should read it.","The cover is so ugly."], a:0,
+    w:"You can check the date printed inside a book. \"Scariest,\" \"should,\" and \"ugly\" are opinions."}
+  ]},
+ {id:"rug", label:"Look Under Rug", name:"UNDER THE RUG",
+  intro:"You lift the corner of the rug. Something is scratched into the tiles underneath:",
+  qs:[
+   {s:"context", p:"The floor under the rug was so grimy that my white sock turned gray. It was covered in dust, old gum, and sticky juice stains.",
+    q:'What does <em>grimy</em> mean?',
+    c:["very shiny","freezing cold","very dirty","brand new"], a:2,
+    w:"Dust, gum, and juice stains turned a white sock gray. Grimy means very dirty."},
+   {s:"fact", t:"Opinion", p:"This rug is 6 feet long. It was made in 1987. Blue is the prettiest color for a rug. There is a stain in one corner.",
+    q:"Which sentence is an <em>opinion</em>?",
+    c:["This rug is 6 feet long.","It was made in 1987.","Blue is the prettiest color for a rug.","There is a stain in one corner."], a:2,
+    w:"\"Prettiest\" is how someone feels. You could measure the rug, check the tag for the date, and look for the stain."},
+   {s:"main", p:"Dust bunnies are not animals at all. They are clumps of dust, hair, and lint. They form in places where the air does not move much, like under beds and rugs. Over time, the fibers stick together and slowly grow bigger.",
+    q:"What is the <em>main idea</em>?",
+    c:["Dust bunnies are a kind of small rabbit.","Lint is made of tiny fibers.","Dust bunnies are clumps of dust that form and grow in still places.","You should clean under your bed every week."], a:2,
+    w:"The whole paragraph explains what dust bunnies are and how they form. Lint is just one detail."}
+  ]},
+ {id:"globe", label:"Spin the Globe", name:"THE GLOBE",
+  intro:"The globe spins by itself for a second too long. A sticker on it reads:",
+  qs:[
+   {s:"fact", t:"Fact", p:"The Pacific is the largest ocean on Earth. Antarctica is the most boring continent. Everyone would love to visit Australia. Maps are more fun than globes.",
+    q:"Which sentence is a <em>fact</em>?",
+    c:["The Pacific is the largest ocean on Earth.","Antarctica is the most boring continent.","Everyone would love to visit Australia.","Maps are more fun than globes."], a:0,
+    w:"You can prove the Pacific is the largest ocean with an atlas or encyclopedia. \"Boring,\" \"love,\" and \"more fun\" are feelings."},
+   {s:"main", p:"Earth has seven continents, and each one is different. Asia is the largest, and it has the most people. Australia is the smallest continent. Antarctica is covered in ice and has no cities at all.",
+    q:"What is the <em>main idea</em>?",
+    c:["Asia has the most people.","Earth's seven continents are different from one another.","Antarctica is covered in ice.","Australia is the best continent to visit."], a:1,
+    w:"Asia, Australia, and Antarctica are examples. They all support the big idea that the continents are different."},
+   {s:"context", p:"The old globe was so fragile that one gentle tap made a crack spread all the way across Africa.",
+    q:'What does <em>fragile</em> mean?',
+    c:["very heavy","brightly colored","easily broken","always spinning"], a:2,
+    w:"One gentle tap made it crack. Fragile means easily broken."}
+  ]},
+ {id:"poster", label:"Read the Poster", name:"THE \"READING IS FUN!!\" POSTER",
+  intro:"The kitten on the READING IS FUN!! poster is smiling wider than before. Small print at the bottom says:",
+  qs:[
+   {s:"fact", t:"Opinion", p:"Libraries let people borrow books for free. Reading for 20 minutes a day is the best way to spend your time. Our school library has 3,000 books. The library is open until 4:00 p.m.",
+    q:"Which sentence is an <em>opinion</em>?",
+    c:["Libraries let people borrow books for free.","Reading for 20 minutes a day is the best way to spend your time.","Our school library has 3,000 books.","The library is open until 4:00 p.m."], a:1,
+    w:"\"The best way to spend your time\" is a feeling. The other sentences can be checked."},
+   {s:"context", p:"Be cautious on the stairs! Walk slowly, hold the rail, and watch every single step.",
+    q:'What does <em>cautious</em> mean?',
+    c:["careful","speedy","noisy","sleepy"], a:0,
+    w:"Walking slowly, holding the rail, and watching your step are all ways of being careful."},
+   {s:"main", p:"Getting enough sleep helps students do well in school. Sleep helps your brain remember what you learned. Rested students pay better attention in class. Sleep also helps your body stay healthy and strong.",
+    q:"What is the <em>main idea</em>?",
+    c:["Rested students pay better attention.","Sleep helps students in several important ways.","Your brain remembers what you learned.","All kids should go to bed at 7:00."], a:1,
+    w:"Memory, attention, and health are three details. Together they show that sleep helps students in many ways."}
+  ]},
+ {id:"lunchbox", label:"Open the Lunchbox", name:"THE LUNCHBOX",
+  intro:"The lunchbox latch is ice cold. Inside is a very old sandwich and a folded note:",
+  qs:[
+   {s:"context", p:"The sandwich smelled so putrid that I gagged and covered my nose. It had been sitting in the lunchbox since 1996.",
+    q:'What does <em>putrid</em> mean?',
+    c:["fresh and delicious","rotten and smelly","frozen solid","tiny and flat"], a:1,
+    w:"Gagging, covering your nose, and \"since 1996\" are clues that putrid means rotten and smelly."},
+   {s:"fact", t:"Fact", p:"Your sandwich has turkey and cheese. Turkey is the yummiest meat. You will love this lunch. Apples are better than oranges.",
+    q:"Which sentence on the note is a <em>fact</em>?",
+    c:["Your sandwich has turkey and cheese.","Turkey is the yummiest meat.","You will love this lunch.","Apples are better than oranges."], a:0,
+    w:"You can open the sandwich and check. \"Yummiest,\" \"love,\" and \"better\" are opinions."},
+   {s:"main", p:"Bananas make a great snack for busy kids. They come in their own natural wrapper, so they stay clean in a backpack. They give you quick energy. They also have potassium, which helps your muscles work.",
+    q:"What is the <em>main idea</em>?",
+    c:["Bananas have potassium.","Backpacks can get dirty.","Bananas are a good snack for several reasons.","Muscles need energy to work."], a:2,
+    w:"The wrapper, the energy, and the potassium are all reasons. The main idea is that bananas are a good snack."}
+  ]},
+ {id:"tank", label:"Check the Fish Tank", name:"THE FISH TANK",
+  intro:"The fish tank gurgles. There are no fish in it. A wet label is stuck to the glass:",
+  qs:[
+   {s:"main", p:"Goldfish need more care than many people think. They need a large tank with clean, filtered water. Their water must be changed often. They also need the right amount of food every day.",
+    q:"What is the <em>main idea</em>?",
+    c:["Goldfish need filtered water.","Goldfish need a lot of care.","Goldfish are orange.","Fish tanks are expensive."], a:1,
+    w:"The tank, the water, and the food are details. They all show that goldfish need a lot of care."},
+   {s:"context", p:"The water in the tank was murky. I could not see the bottom, and the plastic castle was just a dark shadow.",
+    q:'What does <em>murky</em> mean?',
+    c:["warm and bubbly","very deep","cloudy and hard to see through","sparkling clean"], a:2,
+    w:"You could not see the bottom, and the castle looked like a shadow. Murky means cloudy and hard to see through."},
+   {s:"fact", t:"Opinion", p:"This tank holds 20 gallons of water. Goldfish are the cutest pets in the world. Goldfish can live for more than ten years. The fish's name was Bubbles.",
+    q:"Which sentence is an <em>opinion</em>?",
+    c:["This tank holds 20 gallons of water.","Goldfish are the cutest pets in the world.","Goldfish can live for more than ten years.","The fish's name was Bubbles."], a:1,
+    w:"\"Cutest\" is a feeling. You can measure the tank, look up how long goldfish live, and ask what the fish was named."}
+  ]},
+ {id:"cubbies", label:"Search the Cubbies", name:"THE CUBBIES",
+  intro:"Every cubby is empty. Taped inside cubby 13 is an index card:",
+  qs:[
+   {s:"fact", t:"Fact", p:"There are 12 cubbies on this shelf. Cubby 13 is the creepiest cubby. The red backpack looks the coolest. Nobody should ever use cubby 13.",
+    q:"Which statement can be <em>proven true</em>?",
+    c:["There are 12 cubbies on this shelf.","Cubby 13 is the creepiest cubby.","The red backpack looks the coolest.","Nobody should ever use cubby 13."], a:0,
+    w:"You can count the cubbies to prove it. \"Creepiest,\" \"coolest,\" and \"should\" are opinions."},
+   {s:"context", p:"Cubby 13 was vacant. There was no backpack, no coat, and no name tag. Nobody had used it in years.",
+    q:'What does <em>vacant</em> mean?',
+    c:["locked","empty","messy","freshly painted"], a:1,
+    w:"No backpack, no coat, no name tag, and nobody used it. Vacant means empty."},
+   {s:"main", p:"Long ago, many students walked to school, sometimes for miles. Others rode in wagons pulled by horses. Today, many students ride buses or cars, and some still walk or bike. The ways students get to school have changed over time.",
+    q:"What is the <em>main idea</em>?",
+    c:["Some students ride bikes.","Horses once pulled wagons.","The ways students get to school have changed over time.","School buses are yellow."], a:2,
+    w:"This time the main idea is the LAST sentence. Main ideas are not always first! The other sentences are details."}
+  ]},
+ {id:"clock", label:"Inspect the Clock", name:"THE WALL CLOCK",
+  intro:"The clock says 3:10. It always says 3:10. A note is taped to the back:",
+  qs:[
+   {s:"context", p:"The ticking of the clock was incessant. It never stopped, not even for one second, all night long.",
+    q:'What does <em>incessant</em> mean?',
+    c:["never stopping","very quiet","broken","beautiful"], a:0,
+    w:"It never stopped, not even for one second. Incessant means never stopping."},
+   {s:"fact", t:"Fact", p:"There are 60 minutes in one hour. The last hour of school always feels the longest. Clocks are annoying. Round clocks are better than digital clocks.",
+    q:"Which sentence is a <em>fact</em>?",
+    c:["There are 60 minutes in one hour.","The last hour of school always feels the longest.","Clocks are annoying.","Round clocks are better than digital clocks."], a:0,
+    w:"Anyone can prove an hour has 60 minutes. \"Feels,\" \"annoying,\" and \"better\" are opinions."},
+   {s:"main", p:"Before modern clocks, people found other ways to tell time. Sundials used shadows from the sun. Candle clocks burned down at a steady speed. Hourglasses used falling sand.",
+    q:"What is the <em>main idea</em>?",
+    c:["Sundials use the sun's shadows.","People used many different tools to tell time before modern clocks.","Sand falls through an hourglass.","Candles can be dangerous."], a:1,
+    w:"Sundials, candle clocks, and hourglasses are examples. They all support the big idea in the first sentence."}
+  ]}
+];
+
+const ITEMS = [
+ {n:"Rusty Screwdriver", d:"for the screws on the hinges"},
+ {n:"Key Fragment #1 (the bow)", d:"the round top of a key"},
+ {n:"Bent Hinge Pin", d:"pulled loose from the door"},
+ {n:"Key Fragment #2 (the shaft)", d:"the long middle of the key"},
+ {n:"Squeaky Oil Can", d:"for the rusty lock"},
+ {n:"Key Fragment #3 (the teeth)", d:"the key is complete!"},
+ {n:"Golden Hall Pass", d:"it says ESCAPE in red crayon"}
+];
+
+const SKILL_NAME = {fact:"FACT OR OPINION", main:"MAIN IDEA", context:"CONTEXT CLUES"};
+const TIPS = {
+ fact:"Remember: A fact can be proven true with evidence, but an opinion is just how someone feels! Look closer at the text.",
+ main:"Remember: The main idea is what the WHOLE paragraph is mostly about. A detail only tells one small part. Look closer at the text.",
+ context:"Remember: The words around a tricky word are clues! Look for examples, explanations, or words that mean the same thing. Look closer at the text."
+};
+const HINTS = [
+ "The calendar only moves when you touch something. Choose carefully.",
+ "A FACT can be checked. Count it, measure it, or look it up.",
+ "Words like BEST, WORST, PRETTIEST, and I THINK are feelings, not facts.",
+ "The main idea is the umbrella. The details are the raindrops under it.",
+ "Did you hear that? ...Don't stop reading.",
+ "Stuck on a strange word? The sentences next to it are whispering the answer.",
+ "He walks faster when you guess. Read every choice before you click.",
+ "Pick the answer that covers the WHOLE paragraph, not just one sentence.",
+ "Something is breathing at the keyhole. One more day after this one.",
+ "HE IS HERE. Whatever you inspect next is your last chance."
+];
+const BOARD = ["WELCOME!","READ SLOWLY","FACT/OPINION?","MAIN IDEA?","DID YOU HEAR?","HE IS CLOSE","NO MISTAKES","HE KNOWS","1 DAY LEFT","HI."];
+
+/* =========================================================
+   STATE
+   ========================================================= */
+const S = {
+ mode:"title", day:1, gauge:0, items:[], used:new Set(), picks:{}, cur:null, q:null, order:null,
+ correct:0, wrong:0, missBy:{fact:0,main:0,context:0}, penalty:2, sound:true, voice:true,
+ seqStart:0, peekUntil:0, knockAt:0, lastAnswer:null, hover:null
+};
+const $ = id => document.getElementById(id);
+const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+/* =========================================================
+   AUDIO (all synthesized; no files)
+   ========================================================= */
+let AC=null, master=null, noiseBuf=null, hum=null;
+function audio(){
+ if(AC) { if(AC.state==="suspended") AC.resume(); return AC; }
+ try{
+  AC = new (window.AudioContext||window.webkitAudioContext)();
+  master = AC.createGain(); master.gain.value = S.sound?0.8:0; master.connect(AC.destination);
+  noiseBuf = AC.createBuffer(1, AC.sampleRate*2, AC.sampleRate);
+  const d = noiseBuf.getChannelData(0); for(let i=0;i<d.length;i++) d[i]=Math.random()*2-1;
+ }catch(e){ AC=null; }
+ return AC;
+}
+function setSound(on){ S.sound=on; if(master) master.gain.setTargetAtTime(on?0.8:0, AC.currentTime, .02); syncToggles(); }
+function tone(f, dur, type="square", vol=.2, at=0, slide=null){
+ if(!AC) return; const t=AC.currentTime+at;
+ const o=AC.createOscillator(), gn=AC.createGain();
+ o.type=type; o.frequency.setValueAtTime(f,t); if(slide) o.frequency.exponentialRampToValueAtTime(slide,t+dur);
+ gn.gain.setValueAtTime(vol,t); gn.gain.exponentialRampToValueAtTime(.0001,t+dur);
+ o.connect(gn); gn.connect(master); o.start(t); o.stop(t+dur+.02);
+}
+function noise(dur, vol=.3, at=0, filt="lowpass", freq=800){
+ if(!AC) return; const t=AC.currentTime+at;
+ const s=AC.createBufferSource(); s.buffer=noiseBuf; s.loop=true;
+ const fl=AC.createBiquadFilter(); fl.type=filt; fl.frequency.value=freq;
+ const gn=AC.createGain(); gn.gain.setValueAtTime(vol,t); gn.gain.exponentialRampToValueAtTime(.0001,t+dur);
+ s.connect(fl); fl.connect(gn); gn.connect(master); s.start(t, Math.random()); s.stop(t+dur+.02);
+}
+const sfx = {
+ tick(){ tone(1800,.03,"square",.08); tone(900,.04,"square",.06,.06); },
+ chime(){ [523,659,784,1046].forEach((f,i)=>tone(f*(1+(Math.random()-.5)*.03),.14,"square",.11,i*.085)); tone(1568,.3,"triangle",.08,.36); },
+ buzzer(){ tone(98,.75,"sawtooth",.28); tone(104,.75,"square",.2); noise(.25,.15,0,"lowpass",500); },
+ step(v=.3){ tone(62,.28,"sine",v,0,34); noise(.12,v*.6,0,"lowpass",260); },
+ walk(n, v, gap=.48){ for(let i=0;i<n;i++) setTimeout(()=>sfx.step(v*(.85+Math.random()*.3)), i*gap*1000); },
+ knock(){ for(let i=0;i<3;i++){ tone(80,.18,"sine",.55,i*.22,45); noise(.1,.4,i*.22,"lowpass",900);} S.knockAt=performance.now(); },
+ slam(){ tone(48,.7,"sine",.9,0,28); noise(.45,.7,0,"lowpass",1400); tone(160,.15,"square",.25); },
+ static(dur=1.3){ noise(dur,.45,0,"highpass",300); noise(dur,.35,0,"bandpass",2400); tone(70,dur,"sawtooth",.25,0,40); },
+ unlock(){ tone(300,.06,"square",.15); tone(600,.08,"square",.12,.07); }
+};
+function startHum(){
+ if(!AC||hum) return;
+ const o1=AC.createOscillator(), o2=AC.createOscillator(), lp=AC.createBiquadFilter(), gn=AC.createGain();
+ o1.type="sawtooth"; o1.frequency.value=60; o2.type="square"; o2.frequency.value=120.6;
+ lp.type="lowpass"; lp.frequency.value=380; gn.gain.value=.022;
+ o1.connect(lp); o2.connect(lp); lp.connect(gn); gn.connect(master); o1.start(); o2.start();
+ hum={o1,o2,gn};
+}
+function humLevel(v){ if(hum) hum.gn.gain.setTargetAtTime(v, AC.currentTime, .3); }
+
+let voicePick=null;
+function speak(text, pitch, rate){
+ if(!S.voice || !S.sound || !("speechSynthesis" in window)) return;
+ try{
+  speechSynthesis.cancel();
+  const u=new SpeechSynthesisUtterance(text); u.pitch=pitch; u.rate=rate; u.volume=1;
+  if(!voicePick){ const vs=speechSynthesis.getVoices(); voicePick = vs.find(v=>/en[-_]US/i.test(v.lang)) || vs.find(v=>/^en/i.test(v.lang)) || null; }
+  if(voicePick) u.voice=voicePick;
+  speechSynthesis.speak(u);
+ }catch(e){}
+}
+
+/* =========================================================
+   RENDERER — deliberately crude pseudo-3D on a 320×200 canvas
+   ========================================================= */
+const C=$("room"), g=C.getContext("2d");
+const W=320, H=200, CX=160, CY=78, F=80, ZB=2.6, Z0=.9;
+let T=0, wob=.35, hot=[];
+g.imageSmoothingEnabled=false;
+
+function P(x,y,z){
+ const sx=CX+F*x/z, sy=CY-F*y/z;
+ return [Math.round(sx+Math.sin(T*2.1+x*3.1+z*5.3)*wob), Math.round(sy+Math.cos(T*1.7+y*4.3+z*2.9)*wob)];
+}
+function poly(p, fill, line){
+ g.beginPath(); g.moveTo(p[0][0],p[0][1]); for(let i=1;i<p.length;i++) g.lineTo(p[i][0],p[i][1]); g.closePath();
+ if(fill){ g.fillStyle=fill; g.fill(); }
+ if(line){ g.strokeStyle=line; g.lineWidth=1; g.stroke(); }
+ return p;
+}
+function q(a,b,c,d,fill,line){ return poly([P(...a),P(...b),P(...c),P(...d)],fill,line); }
+function ln(a,b,col){ const p=P(...a), r=P(...b); g.strokeStyle=col; g.lineWidth=1; g.beginPath(); g.moveTo(p[0]+.5,p[1]+.5); g.lineTo(r[0]+.5,r[1]+.5); g.stroke(); }
+function box(x0,x1,y0,y1,z0,z1,c){
+ const pts=[];
+ if(x0>0) pts.push(...q([x0,y0,z0],[x0,y0,z1],[x0,y1,z1],[x0,y1,z0],c.side,c.line));
+ if(x1<0) pts.push(...q([x1,y0,z0],[x1,y0,z1],[x1,y1,z1],[x1,y1,z0],c.side,c.line));
+ if(y1<0) pts.push(...q([x0,y1,z0],[x1,y1,z0],[x1,y1,z1],[x0,y1,z1],c.top,c.line));
+ pts.push(...q([x0,y0,z0],[x1,y0,z0],[x1,y1,z0],[x0,y1,z0],c.front,c.line));
+ return pts;
+}
+function hs(id, pts){
+ let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;
+ for(const p of pts){ x0=Math.min(x0,p[0]); y0=Math.min(y0,p[1]); x1=Math.max(x1,p[0]); y1=Math.max(y1,p[1]); }
+ hot.push({id,x0:x0-2,y0:y0-2,x1:x1+2,y1:y1+2});
+}
+function circ(x,y,z,r,fill,line){
+ const p=P(x,y,z), rr=Math.max(1,F*r/z);
+ g.beginPath(); g.arc(p[0],p[1],rr,0,Math.PI*2); if(fill){g.fillStyle=fill; g.fill();} if(line){g.strokeStyle=line; g.stroke();}
+ return [[p[0]-rr,p[1]-rr],[p[0]+rr,p[1]+rr]];
+}
+function hash(n){ const s=Math.sin(n*127.1)*43758.5453; return s-Math.floor(s); }
+
+/* ---- Charlie: a too-smooth, too-detailed paper cutout ---- */
+const FACE=document.createElement("canvas"); FACE.width=FACE.height=200;
+const SPR=document.createElement("canvas"); SPR.width=108; SPR.height=228;
+function paintFace(){
+ const f=FACE.getContext("2d");
+ f.clearRect(0,0,200,200);
+ // ears
+ for(const ex of [32,168]){ const eg=f.createRadialGradient(ex,112,2,ex,112,18); eg.addColorStop(0,"#d99a7c"); eg.addColorStop(1,"#a8644a");
+  f.fillStyle=eg; f.beginPath(); f.ellipse(ex,112,13,20,0,0,Math.PI*2); f.fill(); }
+ // head
+ const hg=f.createRadialGradient(84,86,14,100,110,104); hg.addColorStop(0,"#f8e0c8"); hg.addColorStop(.55,"#e8b898"); hg.addColorStop(1,"#94604a");
+ f.fillStyle=hg; f.beginPath(); f.ellipse(100,110,68,86,0,0,Math.PI*2); f.fill();
+ // hair (slicked, side part)
+ f.fillStyle="#24180f"; f.beginPath(); f.moveTo(30,98); f.bezierCurveTo(26,30,80,12,112,18); f.bezierCurveTo(158,22,178,52,170,98);
+ f.bezierCurveTo(160,62,138,50,118,48); f.lineTo(74,46); f.bezierCurveTo(52,52,38,70,30,98); f.fill();
+ f.strokeStyle="rgba(255,255,255,.25)"; f.lineWidth=3; f.beginPath(); f.moveTo(60,34); f.bezierCurveTo(84,24,120,22,150,40); f.stroke();
+ f.strokeStyle="#e8b898"; f.lineWidth=2; f.beginPath(); f.moveTo(74,47); f.lineTo(88,22); f.stroke();
+ // brows, raised way too high
+ f.strokeStyle="#2a1a10"; f.lineWidth=7; f.lineCap="round";
+ f.beginPath(); f.moveTo(50,70); f.quadraticCurveTo(70,52,90,66); f.stroke();
+ f.beginPath(); f.moveTo(110,66); f.quadraticCurveTo(132,50,152,70); f.stroke();
+ // eye bags
+ f.strokeStyle="rgba(110,50,60,.55)"; f.lineWidth=3;
+ for(const ex of [70,130]){ f.beginPath(); f.arc(ex,98,17,.2,Math.PI-.2); f.stroke(); }
+ // eyes
+ for(const [ex,px,py] of [[70,73,87],[130,124,90]]){
+  const eg=f.createRadialGradient(ex,90,3,ex,90,19); eg.addColorStop(0,"#ffffff"); eg.addColorStop(.75,"#f2e6dc"); eg.addColorStop(1,"#d77b7b");
+  f.fillStyle=eg; f.beginPath(); f.ellipse(ex,90,18,15,0,0,Math.PI*2); f.fill();
+  f.strokeStyle="rgba(200,40,40,.5)"; f.lineWidth=1;
+  for(let k=0;k<4;k++){ f.beginPath(); f.moveTo(ex-17+k*2,88+k*3); f.lineTo(ex-9+k,90+k); f.stroke(); }
+  f.fillStyle="#3b2a1a"; f.beginPath(); f.arc(px,py,5.5,0,Math.PI*2); f.fill();
+  f.fillStyle="#000"; f.beginPath(); f.arc(px,py,2.6,0,Math.PI*2); f.fill();
+  f.fillStyle="#fff"; f.beginPath(); f.arc(px-2,py-2,1.4,0,Math.PI*2); f.fill();
+ }
+ // nose
+ const ng=f.createLinearGradient(88,0,116,0); ng.addColorStop(0,"rgba(140,80,60,.55)"); ng.addColorStop(.5,"rgba(255,230,210,.5)"); ng.addColorStop(1,"rgba(140,80,60,.6)");
+ f.fillStyle=ng; f.beginPath(); f.moveTo(98,96); f.quadraticCurveTo(92,120,88,128); f.quadraticCurveTo(100,136,114,128); f.quadraticCurveTo(108,118,104,96); f.fill();
+ f.fillStyle="#5a2a22"; f.beginPath(); f.ellipse(94,129,3,2,0,0,Math.PI*2); f.ellipse(108,129,3,2,0,0,Math.PI*2); f.fill();
+ // cheeks
+ for(const cx of [56,146]){ const cg=f.createRadialGradient(cx,128,1,cx,128,20); cg.addColorStop(0,"rgba(235,90,90,.45)"); cg.addColorStop(1,"rgba(235,90,90,0)"); f.fillStyle=cg; f.fillRect(cx-22,106,44,44); }
+ // grin
+ f.fillStyle="#2c0808"; f.beginPath(); f.moveTo(46,140); f.quadraticCurveTo(100,150,154,140); f.quadraticCurveTo(140,190,100,192); f.quadraticCurveTo(60,190,46,140); f.fill();
+ f.fillStyle="#c75a5e"; f.beginPath(); f.moveTo(48,141); f.quadraticCurveTo(100,151,152,141); f.quadraticCurveTo(100,158,48,141); f.fill();
+ for(let i=0;i<10;i++){ const tx=54+i*9.4, top=143+Math.abs(i-4.5)*-0.6+ (i===0||i===9?2:0);
+  f.fillStyle= i%3===1?"#ece0bd":"#f7f0d8"; f.fillRect(tx,top,8.2,13-Math.abs(i-4.5)*.9); }
+ for(let i=0;i<8;i++){ const tx=64+i*9.2; f.fillStyle="#efe4c4"; f.fillRect(tx,170+Math.abs(i-3.5)*-1,8,9); }
+ f.strokeStyle="#7a2a2a"; f.lineWidth=2; f.beginPath(); f.moveTo(46,140); f.quadraticCurveTo(100,150,154,140); f.stroke();
+ // chin shadow
+ const chg=f.createLinearGradient(0,170,0,198); chg.addColorStop(0,"rgba(80,40,30,0)"); chg.addColorStop(1,"rgba(80,40,30,.35)");
+ f.fillStyle=chg; f.beginPath(); f.ellipse(100,110,68,86,0,0,Math.PI*2); f.fill();
+}
+function paintSprite(){
+ const b=document.createElement("canvas"); b.width=100; b.height=220; const s=b.getContext("2d");
+ // legs + shoes
+ s.fillStyle="#3e3022"; s.fillRect(32,150,16,58); s.fillRect(53,150,16,58);
+ s.fillStyle="#0d0d0d"; s.fillRect(28,204,22,10); s.fillRect(51,204,22,10);
+ // arms (too long)
+ s.fillStyle="#f3f1ea"; s.fillRect(14,74,12,82); s.fillRect(75,74,12,82);
+ s.fillStyle="#e2b294"; s.beginPath(); s.arc(20,160,6,0,7); s.arc(81,160,6,0,7); s.fill();
+ // shirt + vest
+ s.fillStyle="#f3f1ea"; s.fillRect(26,70,49,84);
+ const vg=s.createLinearGradient(26,0,75,0); vg.addColorStop(0,"#9c7417"); vg.addColorStop(.5,"#d4a632"); vg.addColorStop(1,"#8a6612");
+ s.fillStyle=vg; s.beginPath(); s.moveTo(24,74); s.lineTo(42,74); s.lineTo(50,104); s.lineTo(58,74); s.lineTo(77,74); s.lineTo(74,154); s.lineTo(27,154); s.fill();
+ s.strokeStyle="rgba(0,0,0,.25)"; for(let y=84;y<152;y+=6){ s.beginPath(); s.moveTo(28,y); s.lineTo(73,y); s.stroke(); }
+ // tie
+ s.fillStyle="#b3121b"; s.beginPath(); s.moveTo(46,70); s.lineTo(54,70); s.lineTo(52,78); s.lineTo(56,118); s.lineTo(50,126); s.lineTo(44,118); s.lineTo(48,78); s.fill();
+ // name tag
+ s.fillStyle="#fff"; s.fillRect(57,92,16,12); s.fillStyle="#d01515"; s.fillRect(57,92,16,4);
+ s.fillStyle="#000"; s.font="bold 4px sans-serif"; s.fillText("CHARLIE",57.5,102);
+ // ruler
+ s.fillStyle="#e8c33a"; s.fillRect(84,118,6,82); s.fillStyle="#6b5512"; for(let y=122;y<198;y+=5) s.fillRect(84,y,3,1);
+ // neck + head
+ s.fillStyle="#d9a384"; s.fillRect(43,58,14,16);
+ s.drawImage(FACE,14,-2,72,72);
+ // white "cut-out" border
+ const o=SPR.getContext("2d"); o.clearRect(0,0,108,228);
+ for(let a=0;a<16;a++){ const dx=Math.cos(a/16*6.283)*3.5, dy=Math.sin(a/16*6.283)*3.5; o.drawImage(b,4+dx,4+dy); }
+ o.globalCompositeOperation="source-in"; o.fillStyle="#ffffff"; o.fillRect(0,0,108,228);
+ o.globalCompositeOperation="source-over"; o.drawImage(b,4,4);
+}
+paintFace(); paintSprite();
+
+const NOISE=[0,1,2,3].map(()=>{ const c=document.createElement("canvas"); c.width=160; c.height=100;
+ const x=c.getContext("2d"), im=x.createImageData(160,100);
+ for(let i=0;i<im.data.length;i+=4){ const v=Math.random()*255|0; im.data[i]=im.data[i+1]=im.data[i+2]=v; im.data[i+3]=255; }
+ x.putImageData(im,0,0); return c; });
+
+function seqT(){ return (performance.now()-S.seqStart)/1000; }
+
+function drawRoom(now){
+ const d=Math.min(S.day,10);
+ g.fillStyle="#000"; g.fillRect(0,0,W,H);
+
+ // ceiling + fluorescent panels
+ q([-2,1,Z0],[2,1,Z0],[2,1,ZB],[-2,1,ZB],"#cfd3b2");
+ for(let x=-1.5;x<=1.5;x+=.5) ln([x,1,Z0],[x,1,ZB],"#b3b796");
+ for(const z of [1.05,1.55,2.1]){
+  let on=true;
+  if(d>=10) on=Math.sin(T*23+z*9)>-.35;
+  else if(d>=5 && z===1.55) on=Math.sin(T*13)<.8;
+  q([-.7,1,z],[.7,1,z],[.7,1,z+.28],[-.7,1,z+.28], on?"#fffde4":"#8d907a","#7c7e6c");
+ }
+ // walls: back, left, right
+ const walls=[
+  {f:(y0,y1)=>[[-2,y0,ZB],[2,y0,ZB],[2,y1,ZB],[-2,y1,ZB]], up:"#d6de7c", lo:"#91a848", st:"#5b6f22"},
+  {f:(y0,y1)=>[[-2,y0,Z0],[-2,y0,ZB],[-2,y1,ZB],[-2,y1,Z0]], up:"#c4cc6c", lo:"#84993f", st:"#53661f"},
+  {f:(y0,y1)=>[[2,y0,ZB],[2,y0,Z0],[2,y1,Z0],[2,y1,ZB]], up:"#bcc566", lo:"#7f943b", st:"#4f611c"}
+ ];
+ for(const w of walls){
+  q(...w.f(-.6,1), w.up); q(...w.f(-1.5,-.7), w.lo); q(...w.f(-.7,-.6), w.st);
+ }
+ for(let x=-1.5;x<2;x+=.5) ln([x,-.6,ZB],[x,1,ZB],"rgba(0,0,0,.07)");
+ for(let z=1.1;z<ZB;z+=.3){ ln([-2,-.6,z],[-2,1,z],"rgba(0,0,0,.08)"); ln([2,-.6,z],[2,1,z],"rgba(0,0,0,.08)"); }
+
+ // floor tiles
+ const nx=8, nz=8, dz=(ZB-Z0)/nz;
+ for(let i=0;i<nx;i++) for(let j=0;j<nz;j++){
+  const x0=-2+i*.5, z0=Z0+j*dz; const k=i*31+j*17;
+  let col=(i+j)%2? "#b6b2a2":"#dcd9cb"; if(hash(k)>.9) col="#a49b7d";
+  q([x0,-1.5,z0],[x0+.5,-1.5,z0],[x0+.5,-1.5,z0+dz],[x0,-1.5,z0+dz],col,"#8a8778");
+ }
+
+ const usedA = id => S.used.has(id);
+
+ // chalkboard
+ let p=q([-1.55,-.55,ZB],[.3,-.55,ZB],[.3,.5,ZB],[-1.55,.5,ZB],"#7a4f22");
+ q([-1.48,-.48,ZB],[.23,-.48,ZB],[.23,.43,ZB],[-1.48,.43,ZB],"#264a33");
+ q([-1.5,-.58,ZB],[.32,-.58,ZB],[.32,-.52,ZB],[-1.5,-.52,ZB],"#5a3a18");
+ { const c=P(-.62,-.03,ZB); g.fillStyle=d>=10?"#ff6b6b":"#e8f0e0"; g.font="bold 7px 'Comic Sans MS', 'Comic Neue', cursive"; g.textAlign="center"; g.textBaseline="middle";
+   const bw=P(.2,0,ZB)[0]-P(-1.45,0,ZB)[0], tw=g.measureText(BOARD[d-1]).width; if(tw>bw) g.font=`bold ${Math.max(4,Math.floor(7*bw/tw))}px 'Comic Sans MS', 'Comic Neue', cursive`;
+   g.fillText(BOARD[d-1], c[0]+(d>=8?Math.round(Math.sin(T*30)):0), c[1]);
+   g.fillStyle="rgba(230,240,220,.35)"; g.fillRect(c[0]-30,c[1]+8,22,1); g.fillRect(c[0]+6,c[1]-10,18,1); }
+ hs("chalkboard",p);
+
+ // clock (always 3:10)
+ { const c=P(-.62,.75,ZB), r=Math.round(F*.2/ZB);
+   g.fillStyle="#111"; g.beginPath(); g.arc(c[0],c[1],r+1,0,7); g.fill(); g.fillStyle="#f4f2e6"; g.beginPath(); g.arc(c[0],c[1],r,0,7); g.fill();
+   g.strokeStyle="#000"; g.beginPath(); g.moveTo(c[0],c[1]); g.lineTo(c[0]+r*.55,c[1]+1); g.moveTo(c[0],c[1]); g.lineTo(c[0]+r*.8,c[1]-r*.45); g.stroke();
+   hs("clock",[[c[0]-r,c[1]-r],[c[0]+r,c[1]+r]]); }
+
+ // door
+ const open = S.mode==="charlie" || S.mode==="escape";
+ const rattle = (d>=10 && now-S.knockAt<700) ? Math.sin(T*70)*.015 : 0;
+ q([.7,-1.5,ZB],[1.55,-1.5,ZB],[1.55,.32,ZB],[.7,.32,ZB],"#3e240d");
+ let doorPts;
+ if(!open){
+  const X0=.75+rattle, X1=1.5+rattle;
+  doorPts=q([X0,-1.5,ZB],[X1,-1.5,ZB],[X1,.25,ZB],[X0,.25,ZB],"#9b6a35","#2a1606");
+  for(let x=X0+.15;x<X1;x+=.15) ln([x,-1.5,ZB],[x,.25,ZB],"#7a4f22");
+  // little window
+  q([.95+rattle,-.22,ZB],[1.3+rattle,-.22,ZB],[1.3+rattle,.1,ZB],[.95+rattle,.1,ZB],"#1d2b28","#000");
+  const peek = (d>=10) || now<S.peekUntil;
+  if(peek){ const a=P(.97+rattle,.08,ZB), b=P(1.28+rattle,-.2,ZB); g.drawImage(FACE,20,40,160,120,a[0],a[1],b[0]-a[0],b[1]-a[1]); }
+  // knob
+  { const k=P(.84+rattle,-.62,ZB); g.fillStyle="#e8c33a"; g.fillRect(k[0]-1,k[1]-1,3,3); }
+  // padlocks + chain
+  const locks=7-S.items.length;
+  if(locks>0){ ln([.78,-1.1,ZB],[1.47,-.3,ZB],"#9a9a9a"); ln([.78,-.3,ZB],[1.47,-1.1,ZB],"#9a9a9a"); }
+  for(let i=0;i<locks;i++){
+   const y=-1.25+i*.2, a=P(1.33+rattle,y+.12,ZB), b=P(1.45+rattle,y,ZB);
+   g.fillStyle="#c9c9c9"; g.fillRect(a[0],a[1],Math.max(2,b[0]-a[0]),Math.max(2,b[1]-a[1]));
+   g.fillStyle="#777"; g.fillRect(a[0]+1,a[1]-1,Math.max(1,b[0]-a[0]-2),1);
+  }
+ } else {
+  const t = S.mode==="charlie" ? Math.min(1,seqT()/.15) : Math.min(1,seqT()/1.2);
+  const glow = S.mode==="escape";
+  doorPts=q([.75,-1.5,ZB],[1.5,-1.5,ZB],[1.5,.25,ZB],[.75,.25,ZB], glow?"#ffffff":"#000000");
+  if(!glow){ q([.75,-1.5,ZB],[1.5,-1.5,ZB],[1.5,-1.5,ZB+.4],[.75,-1.5,ZB+.4],"#2a2a20"); }
+  const a=t*Math.PI/2*.92, ex=.75+.75*Math.cos(a), ez=ZB-.75*Math.sin(a);
+  q([.75,-1.5,ZB],[ex,-1.5,ez],[ex,.25,ez],[.75,.25,ZB],"#8a5c2c","#2a1606");
+ }
+ hs("door",doorPts);
+
+ // calendar
+ p=q([1.62,-.38,ZB],[1.94,-.38,ZB],[1.94,.18,ZB],[1.62,.18,ZB],"#f7f5ec","#000");
+ q([1.62,.08,ZB],[1.94,.08,ZB],[1.94,.18,ZB],[1.62,.18,ZB],"#d01515");
+ { const c=P(1.78,-.15,ZB); g.fillStyle="#d01515"; g.font="bold 11px 'VT323', monospace"; g.textAlign="center"; g.textBaseline="middle";
+   g.fillText(String(d), c[0], c[1]+1); }
+
+ // poster on left wall
+ p=q([-2,-.35,1.5],[-2,-.35,2.1],[-2,.55,2.1],[-2,.55,1.5],"#fbf7e8","#d01515");
+ { const c=P(-2,.18,1.8), r=Math.round(F*.16/1.8); g.fillStyle="#f2c230"; g.beginPath(); g.arc(c[0],c[1],r,0,7); g.fill();
+   g.fillStyle="#000"; g.fillRect(c[0]-3,c[1]-2,2,2); g.fillRect(c[0]+2,c[1]-2,2,2);
+   g.fillRect(c[0]-4,c[1]+2,9,1);
+   const t=P(-2,-.15,1.8); g.fillStyle="#d01515"; g.font="bold 6px 'Comic Sans MS', cursive"; g.textAlign="center"; g.fillText("READ!!",t[0],t[1]); }
+ hs("poster",p);
+
+ // bookshelf (against the left wall)
+ p=box(-2,-1.55,-1.5,.1,1.9,2.5,{front:"#5a3818",top:"#6e4620",side:"#4a2c10",line:"#2a1606"});
+ for(let r=0;r<3;r++){
+  const yb=-1.42+r*.52;
+  let z=1.93; let k=r*13;
+  while(z<2.46){ const w=.03+hash(k)*.035, h=.25+hash(k+5)*.18;
+   const cols=["#b3121b","#1f4fd6","#178a2a","#d97a00","#6b2a7a","#e8c33a","#20706a"];
+   q([-1.551,yb,z],[-1.551,yb,z+w],[-1.551,yb+h,z+w],[-1.551,yb+h,z],cols[(hash(k+2)*7)|0]);
+   z+=w+.006; k++; }
+  ln([-1.55,yb,1.9],[-1.55,yb,2.5],"#2a1606");
+ }
+ hs("bookshelf",p);
+
+ // cabinet + fish tank (right)
+ const cab=box(1.45,2,-1.5,-.95,1.75,2.45,{front:"#6e7680",top:"#8b939c",side:"#5a616a",line:"#2e3238"});
+ const tk=box(1.5,1.95,-.95,-.48,1.85,2.35,{front:"rgba(70,110,60,.82)",top:"rgba(120,160,100,.8)",side:"rgba(55,90,50,.85)",line:"#122"});
+ for(let i=0;i<4;i++){ const yy=-.9+((T*.25+i*.27)%1)*.4; circ(1.55,yy,1.86+i*.1,.012,"rgba(220,255,220,.7)"); }
+ box(1.48,1.97,-.48,-.44,1.83,2.37,{front:"#111",top:"#222",side:"#000"});
+ hs("tank",cab.concat(tk));
+
+ // teacher's desk + diary + globe
+ const dk=box(-1,.3,-1.5,-.85,1.75,2.15,{front:"#8a5a2b",top:"#a8743c",side:"#6e461f",line:"#3a220c"});
+ q([-.7,-1.07,1.75],[-.2,-1.07,1.75],[-.2,-.93,1.75],[-.7,-.93,1.75],"#74491f","#3a220c");
+ { const k=P(-.45,-1,1.75); g.fillStyle="#e8c33a"; g.fillRect(k[0]-1,k[1]-1,2,2); }
+ const di=box(-.78,-.45,-.85,-.8,1.84,2.0,{front:"#6a1010",top:"#9b1a1a",side:"#4a0a0a"});
+ hs("desk",dk.concat(di));
+ // apple
+ circ(-.2,-.79,1.86,.05,"#d01515");
+ // globe
+ ln([.08,-.85,1.98],[.08,-.62,1.98],"#333");
+ const gb=circ(.08,-.55,1.98,.18,"#2f6fd6","#000");
+ { const c=P(.08,-.55,1.98), r=F*.18/1.98; g.save(); g.beginPath(); g.arc(c[0],c[1],r,0,7); g.clip();
+   g.fillStyle="#3aa03a"; const sp=(T*(d>=5?1.6:.6))%2;
+   for(let i=0;i<3;i++){ const ox=c[0]-r*2+((sp*r*2+i*r*1.3)%(r*4)); g.fillRect(ox,c[1]-r*.5+i*3,r*.6,r*.5); }
+   g.restore(); }
+ hs("globe",gb);
+
+ // rug
+ p=q([-.5,-1.49,1.05],[.9,-1.49,1.05],[.9,-1.49,1.6],[-.5,-1.49,1.6],"#8e2a2a");
+ q([-.42,-1.49,1.1],[.82,-1.49,1.1],[.82,-1.49,1.55],[-.42,-1.49,1.55],"#c9a23a");
+ q([-.36,-1.49,1.14],[.76,-1.49,1.14],[.76,-1.49,1.51],[-.36,-1.49,1.51],"#7a1f2a");
+ poly([P(.9,-1.49,1.05),P(.62,-1.49,1.05),P(.86,-1.36,1.13)],"#d9c08a","#5a1818");
+ hs("rug",p);
+
+ // shadow under the door (Day 7+)
+ if(d>=7 && !open){
+  q([.82,-1.499,ZB-.14],[1.43,-1.499,ZB-.14],[1.43,-1.499,ZB],[.82,-1.499,ZB],"rgba(0,0,0,.55)");
+  q([.98,-1.499,ZB-.05],[1.06,-1.499,ZB-.05],[1.06,-1.499,ZB],[.98,-1.499,ZB],"rgba(0,0,0,.6)");
+  q([1.18,-1.499,ZB-.05],[1.26,-1.499,ZB-.05],[1.26,-1.499,ZB],[1.18,-1.499,ZB],"rgba(0,0,0,.6)");
+ }
+
+ // cubbies (right wall, near)
+ p=box(1.55,2,-1.5,-.2,.95,1.5,{front:"#3d6fb5",top:"#5585c8",side:"#2f5a99",line:"#132a4a"});
+ for(let r=0;r<3;r++) for(let c=0;c<4;c++){
+  const z0=.97+c*.135, y0=-1.45+r*.42; const is13 = r===1&&c===2;
+  q([1.549,y0,z0],[1.549,y0,z0+.12],[1.549,y0+.36,z0+.12],[1.549,y0+.36,z0], is13?"#000":"#16294a");
+  if(is13 && !usedA("cubbies")){ const pp=P(1.549,y0+.2,z0+.06); g.fillStyle="#fff"; g.fillRect(pp[0]-1,pp[1]-1,3,2); }
+ }
+ hs("cubbies",p);
+
+ // student desk + lunchbox (front left)
+ const leg={front:"#777",top:"#888",side:"#555"};
+ box(-1.68,-1.64,-1.5,-1.07,1.02,1.06,leg); box(-1.11,-1.07,-1.5,-1.07,1.02,1.06,leg);
+ const sd=box(-1.72,-1.03,-1.07,-1.0,1.0,1.3,{front:"#c9a46a",top:"#ddb97e",side:"#b08a52",line:"#5a4020"});
+ const lb=box(-1.5,-1.22,-1.0,-.82,1.07,1.22,{front:"#c8202a",top:"#e04a3a",side:"#8e1520",line:"#400"});
+ ln([-1.42,-.82,1.14],[-1.36,-.76,1.14],"#222"); ln([-1.36,-.76,1.14],[-1.3,-.82,1.14],"#222");
+ hs("lunchbox",sd.concat(lb));
+
+ // used-object marks and hover outline
+ for(const h of hot){
+  if(h.id==="door") continue;
+  if(usedA(h.id)){ g.strokeStyle="#ff2020"; g.lineWidth=1; const x=h.x1-6, y=h.y0+1; g.beginPath(); g.moveTo(x,y); g.lineTo(x+5,y+5); g.moveTo(x+5,y); g.lineTo(x,y+5); g.stroke(); }
+ }
+ if(S.hover && S.mode==="room" && !usedA(S.hover)){
+  const h=hot.find(o=>o.id===S.hover);
+  if(h && Math.floor(T*4)%2===0){ g.strokeStyle="#ffe93a"; g.lineWidth=1; g.strokeRect(h.x0+.5,h.y0+.5,h.x1-h.x0,h.y1-h.y0); }
+  const o=OBJECTS.find(o=>o.id===S.hover);
+  if(o){ const txt=o.label.toUpperCase(); g.font="bold 8px 'Comic Sans MS', 'Comic Neue', cursive"; const tw=g.measureText(txt).width;
+   g.fillStyle="#000"; g.fillRect(CX-tw/2-4,3,tw+8,12); g.fillStyle="#ffe93a"; g.textAlign="center"; g.textBaseline="middle"; g.fillText(txt,CX,9.5); }
+ }
+
+ // mood
+ if(d>=5 && d<10){ g.fillStyle=`rgba(0,0,0,${(d-4)*.04})`; g.fillRect(0,0,W,H); }
+ if(d>=10 || S.mode==="charlie"){ g.fillStyle=`rgba(210,0,0,${.14+.1*Math.sin(T*9)})`; g.fillRect(0,0,W,H); }
+}
+
+function drawCharlie(x,z,bob){
+ const p=P(x,-1.5,z), h=F*1.72/z, w=h*108/228;
+ g.drawImage(SPR, Math.round(p[0]-w/2), Math.round(p[1]-h+bob), Math.round(w), Math.round(h));
+}
+
+function drawScare(t){
+ g.fillStyle="#120000"; g.fillRect(0,0,W,H);
+ const k=Math.min(1,(t-2.2)/.25), sc=1.15+k*.45+Math.sin(t*40)*.03;
+ const sz=200*sc, sx=(Math.random()-.5)*14, sy=(Math.random()-.5)*10;
+ g.drawImage(FACE, CX-sz/2+sx, 106-sz/2+sy, sz, sz);
+ g.globalAlpha=.32; g.drawImage(NOISE[(Math.random()*4)|0],0,0,W,H); g.globalAlpha=1;
+ g.fillStyle="rgba(255,0,0,.18)"; g.fillRect(0,0,W,H);
+ if(Math.random()<.3){ g.fillStyle="#000"; g.fillRect(0,(Math.random()*H)|0,W,4+Math.random()*12); }
+}
+
+function frame(now){
+ T=now/1000; hot=[];
+ const d=Math.min(S.day,10);
+ wob = S.mode==="charlie" ? 2.2 : d>=10 ? 1.6 : d>=5 ? .8 : .35;
+ if(S.mode==="charlie"){
+  const t=seqT();
+  if(t>2.2){ drawScare(t); }
+  else {
+   drawRoom(now);
+   if(t>.25){
+    const k=Math.max(0,Math.min(1,(t-.95)/1.25)), e=k*k;
+    const x=1.12+(.15-1.12)*e, z=(ZB-.04)+(.95-(ZB-.04))*e;
+    drawCharlie(x,z, k>0?Math.round(Math.abs(Math.sin(t*16))*-4):0);
+   }
+  }
+ } else if(S.mode==="escape"){
+  drawRoom(now);
+  const t=seqT(); if(t>1.2){ g.fillStyle=`rgba(255,255,240,${Math.min(1,(t-1.2)/1)})`; g.fillRect(0,0,W,H); }
+ } else {
+  drawRoom(now);
+ }
+}
+function loop(now){ frame(now); requestAnimationFrame(loop); }
+
+/* =========================================================
+   UI
+   ========================================================= */
+const objNav=$("objects"), ansBtns=[...document.querySelectorAll(".ans")], screen=$("screen");
+OBJECTS.forEach(o=>{
+ const b=document.createElement("button"); b.className="obj"; b.dataset.id=o.id; b.textContent="["+o.label+"]";
+ b.addEventListener("click",()=>inspect(o.id)); objNav.appendChild(b);
+});
+ansBtns.forEach((b,i)=>b.addEventListener("click",()=>answer(i)));
+
+function roomText(d){
+ if(d<=4) return `<p>The fluorescent lights buzz like trapped bees. The floor tiles go back a little too far, like the room is bigger on the inside.</p>
+  <p>The door is chained shut. A paper calendar beside it says <b>DAY ${d}</b>. It flips every time you touch something.</p>`;
+ if(d<=7) return `<p><b>THUMP. ... THUMP.</b> Heavy footsteps walk past the door, stop, and then keep going. The whole room shivers for a second.</p>
+  <p>The calendar says <b>DAY ${d}</b>. The lights do not sound happy anymore.</p>`;
+ if(d<=9) return `<p>Something is waiting right outside. A long shadow slides under the door. Sometimes a face presses against the little window, smiling.</p>
+  <p>The calendar says <b>DAY ${d}</b>. Its pages are wet.</p>`;
+ return `<p><b>The lights are flashing red. The doorknob is turning by itself.</b></p>
+  <p>This is <b>DAY 10</b>, the last day. Whatever you inspect next is your final chance.</p>`;
+}
+function renderRoomPanel(){
+ const d=Math.min(S.day,10), locks=7-S.items.length;
+ screen.innerHTML = `<h2>ROOM 10 · DAY ${d}</h2>${roomText(d)}
+  <p class="locks">LOCKS REMAINING: ${locks} / 7</p>
+  <p class="prompt">Click an object in the room, or a [bracket] button, to inspect it. Each inspection costs a day.</p>`;
+}
+function renderQuestion(){
+ const o=S.cur, q=S.q;
+ screen.innerHTML = `<div class="src">YOU INSPECT ${o.name}</div>
+  <p class="intro">${o.intro}</p>
+  <div class="passage">${q.p}</div>
+  <p class="qtext"><span class="skill">${SKILL_NAME[q.s]}</span>${q.q}</p>`;
+ ansBtns.forEach((b,i)=>{ b.disabled=false; b.classList.remove("right","picked-wrong"); b.querySelector(".t").textContent=q.c[S.order[i]]; });
+}
+function idleAnswers(){
+ ansBtns.forEach(b=>{ b.disabled=true; b.classList.remove("right","picked-wrong"); b.querySelector(".t").textContent="—"; });
+}
+function updateHUD(){
+ const d=Math.min(S.day,10), left=Math.max(0,11-S.day);
+ $("dayText").textContent = S.day>10 ? "DAY: XX / 10" : `DAY: ${d} / 10`;
+ $("daysLeft").textContent = left;
+ $("pct").textContent = S.gauge+"%"; $("bar").style.width=S.gauge+"%"; $("barWrap").setAttribute("aria-valuenow",S.gauge);
+ $("hintHead").textContent = "HINT // DAY "+d; $("hint").textContent = HINTS[d-1];
+ const inv=$("inv"); inv.innerHTML = S.items.length ? S.items.map(it=>`<li>🔑 ${it.n}</li>`).join("") : `<li class="empty">(empty... like cubby 13)</li>`;
+ objNav.querySelectorAll(".obj").forEach(b=>{ const u=S.used.has(b.dataset.id); b.classList.toggle("done",u); b.disabled = u || S.mode!=="room"; });
+ humLevel(d>=10?.05:d>=5?.032:.022);
+}
+function showDayCard(txt){
+ const el=$("dayCard"); $("dayCardText").textContent=txt; el.classList.remove("show"); void el.offsetWidth; el.classList.add("show");
+}
+function jitter(px){
+ if(reduceMotion) px=Math.min(px,2);
+ const kf=[]; for(let i=0;i<6;i++) kf.push({transform:`translate(${(Math.random()-.5)*px*2}px,${(Math.random()-.5)*px*2}px)`}); kf.push({transform:"none"});
+ $("app").animate(kf,{duration:340,easing:"steps(6)"});
+}
+function flash(){ const f=$("flash"); f.classList.remove("on"); void f.offsetWidth; f.classList.add("on"); }
+function scramble(el, finalText, ms=700){
+ const glyphs="#$%&@!?/\\|<>*=+0123456789";
+ const t0=performance.now();
+ (function step(){ const k=(performance.now()-t0)/ms;
+  if(k>=1){ el.textContent=finalText; return; }
+  el.textContent=finalText.split("").map(ch=>ch===" "||Math.random()<k?ch:glyphs[(Math.random()*glyphs.length)|0]).join("");
+  setTimeout(step,45); })();
+}
+
+/* =========================================================
+   GAME FLOW
+   ========================================================= */
+function shuffle(a){ for(let i=a.length-1;i>0;i--){ const j=(Math.random()*(i+1))|0; [a[i],a[j]]=[a[j],a[i]]; } return a; }
+
+function newRun(){
+ S.day=1; S.gauge=0; S.items=[]; S.used=new Set(); S.cur=null; S.q=null; S.order=null;
+ S.correct=0; S.wrong=0; S.missBy={fact:0,main:0,context:0}; S.peekUntil=0; S.knockAt=0; S.hover=null;
+ OBJECTS.forEach(o=>S.picks[o.id]=o.qs[(Math.random()*o.qs.length)|0]);
+}
+function startGame(){
+ audio(); startHum(); newRun();
+ S.mode="room";
+ ["title","over","win"].forEach(id=>$(id).hidden=true);
+ $("app").removeAttribute("aria-hidden");
+ renderRoomPanel(); idleAnswers(); updateHUD();
+ showDayCard("DAY 1");
+ sfx.tick();
+ scheduleSteps(true);
+ setTimeout(()=>objNav.querySelector(".obj")?.focus({preventScroll:true}),50);
+}
+
+function inspect(id){
+ if(S.mode!=="room" || S.used.has(id)) return;
+ const o=OBJECTS.find(o=>o.id===id); if(!o) return;
+ S.cur=o; S.q=S.picks[id]; S.order=shuffle([0,1,2,3]); S.mode="question";
+ sfx.tick();
+ renderQuestion(); updateHUD();
+ if(matchMedia("(max-width:860px)").matches) screen.scrollIntoView({behavior:reduceMotion?"auto":"smooth",block:"start"});
+ ansBtns[0].focus({preventScroll:true});
+}
+
+function answer(i){
+ if(S.mode!=="question") return;
+ const q=S.q, pickedOrig=S.order[i], ok = pickedOrig===q.a, rightIdx=S.order.indexOf(q.a);
+ S.used.add(S.cur.id); S.mode="feedback";
+ ansBtns.forEach((b,k)=>{ b.disabled=true; if(k===rightIdx) b.classList.add("right"); if(k===i && !ok) b.classList.add("picked-wrong"); });
+ const letter="ABCD"[rightIdx];
+ let html="";
+ if(ok){
+  S.correct++; S.gauge=Math.min(100,S.gauge+15);
+  const item=ITEMS[S.items.length]; S.items.push(item);
+  S.day+=1;
+  const found = q.s==="main" ? "the Main Idea" : q.s==="context" ? "the Meaning" : "the "+q.t;
+  const line=`Wow! Great job! You found ${found}!`;
+  html=`<div class="voice good">"${line}"</div>
+   <p class="found">🔑 You found: <b>${item.n}</b> (${item.d}). A lock falls off the door with a clunk.</p>
+   <p class="why"><b>Why:</b> ${q.w}</p>`;
+  sfx.chime(); setTimeout(sfx.unlock,520); speak(line,1.9,1.15);
+ } else {
+  S.wrong++; S.missBy[q.s]++;
+  S.day+=S.penalty;
+  const line="Charlie hears your mistakes...";
+  html=`<div class="voice bad glitch" data-text="${line}"><span id="glitchTxt">${line}</span></div>
+   <div class="tip">${TIPS[q.s]}</div>
+   <p class="why"><b>The right answer was [${letter}]:</b> "${q.c[q.a]}" ${q.w}</p>
+   <p class="loss">−${S.penalty} DAY${S.penalty>1?"S":""}! The footsteps get closer.</p>`;
+  sfx.buzzer(); flash(); jitter(10); speak(line,.1,.7);
+  setTimeout(()=>sfx.walk(4,.42,.34),650);
+ }
+ let next;
+ if(S.gauge>=100) next=`<p class="found">The last lock clicks open. <b>The door is unlocked!</b></p>`;
+ else if(S.day>10) next=`<p class="found"><b>The calendar tears itself off the wall. There are no days left.</b></p>`;
+ else next=`<p>The calendar flips to <b>DAY ${S.day}</b>.</p>`;
+ screen.innerHTML = html + next + `<button class="cont" id="contBtn">${S.gauge>=100?"OPEN THE DOOR ▶":"CONTINUE ▶"}</button>`;
+ if(!ok){ const gt=$("glitchTxt"); if(gt) scramble(gt,"Charlie hears your mistakes..."); }
+ $("contBtn").addEventListener("click",cont);
+ updateHUD();
+ setTimeout(()=>$("contBtn")?.focus({preventScroll:true}),80);
+}
+
+function cont(){
+ if(S.mode!=="feedback") return;
+ if(S.gauge>=100) return escape();
+ const left=OBJECTS.filter(o=>!S.used.has(o.id)).length;
+ if(S.day>10 || left===0) return charlie();
+ S.mode="room"; renderRoomPanel(); idleAnswers(); updateHUD();
+ showDayCard("DAY "+S.day); sfx.tick();
+ if(matchMedia("(max-width:860px)").matches) document.querySelector(".view").scrollIntoView({behavior:reduceMotion?"auto":"smooth",block:"start"});
+ if(S.day===5){ setTimeout(()=>{ sfx.walk(5,.35); jitter(6); },900); }
+ if(S.day>=10){ setTimeout(sfx.knock,800); }
+ scheduleSteps(true);
+}
+
+let stepTimer=null;
+function scheduleSteps(first){
+ clearTimeout(stepTimer);
+ if(!["room","question","feedback"].includes(S.mode)) return;
+ const d=Math.min(S.day,10);
+ if(!first){
+  if(d>=10){ sfx.knock(); jitter(8); }
+  else if(d>=5){
+   const v=Math.min(.75,.18+(d-5)*.09+S.wrong*.06);
+   sfx.walk(3+((Math.random()*3)|0), v, Math.max(.3,.5-(d-5)*.04));
+   if(Math.random()<.7) setTimeout(()=>jitter(3+(d-5)),400);
+   if(d>=8 && Math.random()<.6) S.peekUntil=performance.now()+1400;
+  }
+ }
+ let wait = d<5 ? 5000 : d>=10 ? 2600+Math.random()*1600 : Math.max(2400, 8500-(d-5)*1200-S.wrong*600)+Math.random()*2200;
+ stepTimer=setTimeout(()=>scheduleSteps(false), wait);
+}
+
+function charlie(){
+ S.mode="charlie"; S.seqStart=performance.now(); clearTimeout(stepTimer);
+ idleAnswers(); updateHUD();
+ screen.innerHTML=`<h2 style="font-size:1.1rem">BANG!</h2><p><b>The door slams open.</b></p><p>It's CHARLIE. He is smiling. He is coming. RUN!!</p>`;
+ if("speechSynthesis" in window) try{ speechSynthesis.cancel(); }catch(e){}
+ sfx.slam(); jitter(14);
+ for(let i=0;i<6;i++) setTimeout(()=>sfx.step(.7), 950+i*210);
+ setTimeout(()=>{ sfx.static(1.3); jitter(18); }, 2200);
+ setTimeout(gameOver, 3500);
+}
+function gameOver(){
+ S.mode="over";
+ const total=S.correct+S.wrong, worst=Object.entries(S.missBy).filter(([k,v])=>v>0).sort((a,b)=>b[1]-a[1]);
+ const practice = worst.length ? worst.map(([k,v])=>`<p>• <b>${SKILL_NAME[k]}</b> (missed ${v}): ${TIPS[k].replace("Remember: ","").replace(" Look closer at the text.","")}</p>`).join("") : "";
+ $("overReport").innerHTML = `<p>Charlie caught you at the end of <b>Day 10</b>.</p>
+  <p>You answered <b>${S.correct} of ${total}</b> correctly and found <b>${S.items.length} of 7</b> items. The door is <b>${S.gauge}%</b> unlocked.</p>
+  ${practice?`<p style="margin-top:8px"><b>Skills to practice:</b></p>${practice}`:""}
+  <p style="margin-top:8px">You need 7 correct answers. Every mistake burns ${S.penalty===2?"an extra day":"a day"}.</p>`;
+ const oc=$("overCharlie").getContext("2d"); oc.clearRect(0,0,108,228); oc.drawImage(SPR,0,0);
+ $("over").hidden=false; $("app").setAttribute("aria-hidden","true");
+ humLevel(0);
+ setTimeout(()=>$("tryBtn").focus(),50);
+}
+function escape(){
+ S.mode="escape"; S.seqStart=performance.now(); clearTimeout(stepTimer);
+ idleAnswers(); updateHUD();
+ screen.innerHTML=`<h2>CLICK. CLACK. CREEEAK.</h2><p>The key fits. The door swings open, and warm light pours in.</p>`;
+ sfx.unlock(); setTimeout(sfx.chime,300); setTimeout(sfx.chime,900);
+ speak("Wow! You escaped! Great job!",1.9,1.1);
+ setTimeout(win, 2400);
+}
+function win(){
+ S.mode="win";
+ const daysUsed=Math.min(S.day-1,10), spare=Math.max(0,10-daysUsed), total=S.correct+S.wrong;
+ $("winReport").innerHTML = `<p>You escaped Room 10 in <b>${daysUsed} day${daysUsed===1?"":"s"}</b> with <b>${spare} day${spare===1?"":"s"}</b> to spare.</p>
+  <p>Score: <b>${S.correct} of ${total}</b> correct (${Math.round(S.correct/total*100)}%). Escape Progress: <b>100%</b>.</p>
+  <p>Items: ${S.items.map(i=>i.n).join(", ")}.</p>
+  <p style="margin-top:8px">You practiced: fact vs. opinion, main idea, and context clues. Charlie will have to find a different classroom.</p>`;
+ $("win").hidden=false; $("app").setAttribute("aria-hidden","true");
+ humLevel(0);
+ setTimeout(()=>$("playBtn").focus(),50);
+}
+function toTitle(){
+ S.mode="title"; clearTimeout(stepTimer); humLevel(0);
+ ["over","win"].forEach(id=>$(id).hidden=true); $("title").hidden=false; $("app").setAttribute("aria-hidden","true");
+}
+
+/* ---- input ---- */
+function pick(e){
+ const r=C.getBoundingClientRect(), x=(e.clientX-r.left)*W/r.width, y=(e.clientY-r.top)*H/r.height;
+ for(let i=hot.length-1;i>=0;i--){ const h=hot[i]; if(x>=h.x0&&x<=h.x1&&y>=h.y0&&y<=h.y1) return h.id; }
+ return null;
+}
+C.addEventListener("mousemove",e=>{ const id=pick(e); S.hover = id && id!=="door" ? id : null; C.style.cursor = S.hover && S.mode==="room" && !S.used.has(S.hover) ? "pointer":"crosshair"; });
+C.addEventListener("mouseleave",()=>S.hover=null);
+C.addEventListener("click",e=>{
+ const id=pick(e); if(!id) return;
+ if(id==="door"){ if(S.mode==="room"){ sfx.knock(); screen.querySelector(".prompt").textContent="The door is locked tight. Find items to open the locks: inspect things in the room."; } return; }
+ inspect(id);
+});
+document.addEventListener("keydown",e=>{
+ if(S.mode==="question"){ const k="abcd".indexOf(e.key.toLowerCase()); const n="1234".indexOf(e.key); const i=k>=0?k:n; if(i>=0){ e.preventDefault(); answer(i); } }
+ else if(S.mode==="feedback" && e.key==="Enter" && !(e.target instanceof HTMLButtonElement)){ cont(); }
+});
+
+$("startBtn").addEventListener("click",startGame);
+$("tryBtn").addEventListener("click",startGame);
+$("playBtn").addEventListener("click",startGame);
+$("menuBtn1").addEventListener("click",toTitle);
+$("menuBtn2").addEventListener("click",toTitle);
+
+function syncToggles(){
+ $("sPenalty").innerHTML=`Wrong answer costs: <b>${S.penalty} DAY${S.penalty>1?"S":""}</b>`;
+ $("sSound").innerHTML=`Sound: <b>${S.sound?"ON":"OFF"}</b>`;
+ $("sVoice").innerHTML=`Robot voice: <b>${S.voice?"ON":"OFF"}</b>`;
+ $("tSound").setAttribute("aria-pressed",S.sound); $("tVoice").setAttribute("aria-pressed",S.voice);
+}
+$("sPenalty").addEventListener("click",()=>{ S.penalty=S.penalty===2?1:2; syncToggles(); });
+const toggleSound=()=>{ audio(); setSound(!S.sound); if(!S.sound && "speechSynthesis" in window) try{speechSynthesis.cancel();}catch(e){} };
+const toggleVoice=()=>{ S.voice=!S.voice; syncToggles(); if(!S.voice && "speechSynthesis" in window) try{speechSynthesis.cancel();}catch(e){} };
+$("sSound").addEventListener("click",toggleSound); $("tSound").addEventListener("click",toggleSound);
+$("sVoice").addEventListener("click",toggleVoice); $("tVoice").addEventListener("click",toggleVoice);
+if("speechSynthesis" in window) try{ speechSynthesis.onvoiceschanged=()=>{ voicePick=null; }; }catch(e){}
+
+/* ---- boot ---- */
+newRun(); syncToggles(); renderRoomPanel(); idleAnswers(); updateHUD();
+frame(performance.now());
+requestAnimationFrame(loop);
+
+// test hooks
+window.TEN={S, OBJECTS, inspect, answer, cont, startGame, frame,
+ correctIndex:()=>S.order?S.order.indexOf(S.q.a):-1,
+ setDay:n=>{S.day=n; updateHUD(); if(S.mode==="room") renderRoomPanel();}};
+})();
+</script>

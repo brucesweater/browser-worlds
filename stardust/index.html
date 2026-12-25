@@ -1,0 +1,1178 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Stardust</title>
+<meta name="description" content="A quarter-million particles you shape with your hands through the webcam.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Syne:wght@500;700;800&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: full-bleed WebGL stage; HUD pinned to the corners like an instrument panel; gesture keys as a bottom strip. Single dark look by choice (it is a light show). */
+:root{
+  --bg:#05060e;
+  --ink:#eceaf6;
+  --ink-dim:#8f8cab;
+  --line:rgba(236,234,246,.14);
+  --accent:#ffb454;
+  --accent-2:#6ea8ff;
+  --glass:rgba(9,11,26,.58);
+  --danger:#ff6b6b;
+  --font-display:'Syne',ui-sans-serif,system-ui,-apple-system,sans-serif;
+  --font-mono:'IBM Plex Mono',ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  color-scheme:dark;
+}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--font-mono);font-size:13px;line-height:1.45;overflow:hidden;-webkit-font-smoothing:antialiased}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
+button:focus-visible,a:focus-visible{outline:2px solid var(--accent);outline-offset:3px;border-radius:4px}
+#stage{position:fixed;inset:0;background:radial-gradient(ellipse at 50% 60%,#0b0e22 0%,var(--bg) 70%)}
+#stage canvas{display:block;width:100%;height:100%}
+#vignette{position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse at center,transparent 55%,rgba(2,3,10,.75) 100%)}
+
+/* HUD */
+.hud{position:fixed;z-index:5;display:flex;gap:10px;align-items:center;transition:opacity .4s}
+body.ui-hidden .hud,body.ui-hidden #camBox,body.ui-hidden #vignette{opacity:0;pointer-events:none}
+.hud-tl{left:max(18px,env(safe-area-inset-left,0px));top:calc(16px + env(safe-area-inset-top,0px));flex-direction:column;align-items:flex-start;gap:6px}
+.hud-tr{right:max(18px,env(safe-area-inset-right,0px));top:calc(16px + env(safe-area-inset-top,0px));flex-wrap:wrap;justify-content:flex-end;max-width:60vw}
+.hud-bc{left:50%;transform:translateX(-50%);bottom:calc(16px + env(safe-area-inset-bottom,0px));flex-wrap:wrap;justify-content:center;gap:6px;max-width:min(96vw,980px)}
+.wordmark{font-family:var(--font-display);font-weight:800;letter-spacing:.22em;font-size:15px;text-transform:uppercase;background:linear-gradient(90deg,var(--accent),var(--accent-2));-webkit-background-clip:text;background-clip:text;color:transparent}
+.status{display:flex;align-items:center;gap:8px;color:var(--ink-dim);font-size:11.5px;letter-spacing:.04em}
+.status .dot{width:7px;height:7px;border-radius:50%;background:var(--ink-dim);box-shadow:0 0 0 0 rgba(255,180,84,0)}
+.status.live .dot{background:var(--accent);animation:pulse 1.6s ease-out infinite}
+.status.warn .dot{background:var(--danger)}
+@keyframes pulse{0%{box-shadow:0 0 0 0 rgba(255,180,84,.6)}100%{box-shadow:0 0 0 9px rgba(255,180,84,0)}}
+.key{font-family:var(--font-mono);font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--ink-dim);padding:7px 10px;border:1px solid var(--line);border-radius:6px;background:var(--glass);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);transition:color .2s,border-color .2s,box-shadow .2s}
+.key:hover{color:var(--ink);border-color:rgba(236,234,246,.35)}
+.key .k{display:inline-block;margin-left:7px;padding:0 5px;border:1px solid var(--line);border-radius:3px;font-size:10px;color:var(--ink-dim)}
+.chip{display:flex;align-items:center;gap:8px;padding:7px 11px 7px 9px;border:1px solid var(--line);border-radius:999px;background:var(--glass);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);color:var(--ink-dim);font-size:11px;letter-spacing:.08em;text-transform:uppercase;transition:all .18s;user-select:none}
+.chip .ico{font-size:16px;line-height:1;filter:grayscale(.35) brightness(.9);transition:filter .18s,transform .18s}
+.chip.on{color:var(--ink);border-color:var(--accent);box-shadow:0 0 18px rgba(255,180,84,.35),inset 0 0 12px rgba(255,180,84,.12)}
+.chip.on .ico{filter:none;transform:scale(1.15)}
+.chip.fire{animation:chipfire .6s ease-out}
+@keyframes chipfire{0%{box-shadow:0 0 0 0 rgba(110,168,255,.9)}100%{box-shadow:0 0 0 14px rgba(110,168,255,0)}}
+
+/* camera preview */
+#camBox{position:fixed;z-index:5;right:max(18px,env(safe-area-inset-right,0px));bottom:calc(74px + env(safe-area-inset-bottom,0px));width:200px;aspect-ratio:4/3;border-radius:10px;overflow:hidden;border:1px solid var(--line);background:#000;box-shadow:0 10px 40px rgba(0,0,0,.5);transition:opacity .4s,transform .3s;cursor:pointer}
+#camBox[hidden]{display:none}
+#camBox.min{width:46px;aspect-ratio:1;border-radius:50%}
+#camBox video,#camBox canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transform:scaleX(-1)}
+#camBox video{opacity:.55}
+#camBox .tag{position:absolute;left:8px;bottom:6px;font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:var(--ink-dim);text-shadow:0 1px 2px #000}
+#camBox.min .tag{display:none}
+
+/* center toast */
+#toast{position:fixed;z-index:6;left:50%;top:50%;transform:translate(-50%,-50%);pointer-events:none;text-align:center;opacity:0;transition:opacity .35s}
+#toast.show{opacity:1}
+#toast .big{font-family:var(--font-display);font-weight:800;font-size:clamp(34px,7vw,88px);letter-spacing:.14em;text-transform:uppercase;color:var(--ink);text-shadow:0 0 30px rgba(110,168,255,.55),0 0 80px rgba(255,180,84,.35);text-wrap:balance}
+#toast .sub{margin-top:8px;font-size:12px;letter-spacing:.2em;text-transform:uppercase;color:var(--ink-dim)}
+
+/* intro */
+#intro{position:fixed;inset:0;z-index:10;display:grid;place-items:center;padding:24px max(16px,env(safe-area-inset-right,0px)) 24px max(16px,env(safe-area-inset-left,0px));background:linear-gradient(180deg,rgba(5,6,14,.35),rgba(5,6,14,.82));backdrop-filter:blur(2px);-webkit-backdrop-filter:blur(2px);transition:opacity .6s,visibility .6s;overflow:auto}
+#intro.gone{opacity:0;visibility:hidden}
+.card{width:100%;max-width:600px;min-width:0;display:flex;flex-direction:column;gap:22px;align-items:center;text-align:center}
+.card h1{margin:0;font-family:var(--font-display);font-weight:800;font-size:clamp(30px,9vw,96px);letter-spacing:.16em;padding-left:.16em;line-height:1;text-transform:uppercase;background:linear-gradient(100deg,#fff 0%,var(--accent) 45%,var(--accent-2) 100%);-webkit-background-clip:text;background-clip:text;color:transparent;text-wrap:balance}
+.card .lede{margin:0;font-family:var(--font-display);font-weight:500;font-size:clamp(15px,2.4vw,19px);color:var(--ink);max-width:36ch;text-wrap:balance}
+.card .lede b{font-weight:700;color:var(--accent)}
+.actions{display:flex;gap:12px;flex-wrap:wrap;justify-content:center}
+.btn{font-family:var(--font-mono);font-size:12px;letter-spacing:.16em;text-transform:uppercase;padding:14px 22px;border-radius:8px;border:1px solid var(--line);color:var(--ink);background:var(--glass);transition:transform .15s,box-shadow .2s,border-color .2s}
+.btn:hover{transform:translateY(-1px);border-color:rgba(236,234,246,.4)}
+.btn.primary{border-color:var(--accent);background:linear-gradient(180deg,rgba(255,180,84,.22),rgba(255,180,84,.08));box-shadow:0 0 30px rgba(255,180,84,.25)}
+.btn.primary:hover{box-shadow:0 0 44px rgba(255,180,84,.45)}
+.btn[disabled]{opacity:.5;cursor:progress}
+.fine{margin:0;font-size:11px;letter-spacing:.04em;color:var(--ink-dim);max-width:52ch}
+.fine.err{color:var(--danger)}
+.cheats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;width:100%;margin-top:4px}
+.cheat{display:flex;gap:10px;align-items:center;text-align:left;padding:9px 11px;border:1px solid var(--line);border-radius:8px;background:rgba(9,11,26,.4)}
+.cheat .ico{font-size:22px;line-height:1;flex:none}
+.cheat .t{display:flex;flex-direction:column;min-width:0}
+.cheat .t b{font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--ink)}
+.cheat .t span{font-size:10.5px;color:var(--ink-dim);letter-spacing:.02em}
+
+@media (max-width:640px){
+  .hud-tr{max-width:46vw}
+  .key .k{display:none}
+  #camBox{width:120px;bottom:calc(96px + env(safe-area-inset-bottom,0px))}
+  .chip .lbl{display:none}
+  .chip{padding:7px 9px}
+}
+@media (prefers-reduced-motion:reduce){
+  .status.live .dot{animation:none}
+  .chip.fire{animation:none}
+}
+</style>
+</head>
+<body>
+<div id="stage"></div>
+<div id="vignette"></div>
+
+<header class="hud hud-tl">
+  <div class="wordmark">Stardust</div>
+  <div class="status" id="status"><span class="dot"></span><span id="statusText">warming up</span></div>
+</header>
+
+<nav class="hud hud-tr" aria-label="Controls">
+  <button class="key" id="btnShape" title="Next shape (Space)">Shape <span class="k">Space</span></button>
+  <button class="key" id="btnColor" title="Next color (C)">Color <span class="k">C</span></button>
+  <button class="key" id="btnNova" title="Supernova (B)">Nova <span class="k">B</span></button>
+  <button class="key" id="btnCam" title="Toggle camera">Camera</button>
+  <button class="key" id="btnFull" title="Fullscreen (F)">Full <span class="k">F</span></button>
+  <button class="key" id="btnHide" title="Hide interface (H)">Hide <span class="k">H</span></button>
+</nav>
+
+<div class="hud hud-bc" id="legend" aria-label="Gestures">
+  <div class="chip" data-g="open"><span class="ico">🖐</span><span class="lbl">Push</span></div>
+  <div class="chip" data-g="fist"><span class="ico">✊</span><span class="lbl">Pull</span></div>
+  <div class="chip" data-g="pinch"><span class="ico">🤏</span><span class="lbl">Grab · Rotate</span></div>
+  <div class="chip" data-g="point"><span class="ico">☝️</span><span class="lbl">Comet</span></div>
+  <div class="chip" data-g="victory"><span class="ico">✌️</span><span class="lbl">Next shape</span></div>
+  <div class="chip" data-g="thumbs"><span class="ico">👍</span><span class="lbl">Next color</span></div>
+  <div class="chip" data-g="zoom"><span class="ico">🖐🖐</span><span class="lbl">Zoom</span></div>
+  <div class="chip" data-g="nova"><span class="ico">✊✊</span><span class="lbl">Supernova</span></div>
+</div>
+
+<div id="camBox" hidden title="Click to shrink">
+  <video id="cam" playsinline muted autoplay></video>
+  <canvas id="camOverlay" width="320" height="240"></canvas>
+  <div class="tag" id="camTag">camera</div>
+</div>
+
+<div id="toast"><div class="big" id="toastBig"></div><div class="sub" id="toastSub"></div></div>
+
+<div id="intro">
+  <div class="card">
+    <h1>Stardust</h1>
+    <p class="lede">A quarter-million stars in a box of light. <b>Your hands</b> push, pull, grab and detonate them. No keyboard needed.</p>
+    <div class="actions">
+      <button class="btn primary" id="startCam">Start with camera</button>
+      <button class="btn" id="startMouse">Use mouse instead</button>
+    </div>
+    <p class="fine" id="introNote">Hand tracking runs inside your browser with MediaPipe. The video never leaves this device.</p>
+    <div class="cheats">
+      <div class="cheat"><span class="ico">🖐</span><div class="t"><b>Open hand</b><span>wind that blows stars away</span></div></div>
+      <div class="cheat"><span class="ico">✊</span><div class="t"><b>Fist</b><span>gravity well with a swirl</span></div></div>
+      <div class="cheat"><span class="ico">🤏</span><div class="t"><b>Pinch &amp; drag</b><span>grab the whole cloud and rotate it</span></div></div>
+      <div class="cheat"><span class="ico">☝️</span><div class="t"><b>Point</b><span>a comet follows your fingertip</span></div></div>
+      <div class="cheat"><span class="ico">✌️</span><div class="t"><b>Peace</b><span>next shape</span></div></div>
+      <div class="cheat"><span class="ico">👍</span><div class="t"><b>Thumbs up</b><span>next color</span></div></div>
+      <div class="cheat"><span class="ico">🖐🖐</span><div class="t"><b>Two open hands</b><span>spread apart to zoom</span></div></div>
+      <div class="cheat"><span class="ico">✊✊</span><div class="t"><b>Two fists</b><span>supernova</span></div></div>
+    </div>
+  </div>
+</div>
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+} }
+</script>
+<script type="module">
+import * as THREE from 'three';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { AfterimagePass } from 'three/addons/postprocessing/AfterimagePass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+// ───────────────────────── shaders ─────────────────────────
+const GLSL_NOISE = /* glsl */`
+vec3 mod289(vec3 x){return x-floor(x*(1.0/289.0))*289.0;}
+vec4 mod289(vec4 x){return x-floor(x*(1.0/289.0))*289.0;}
+vec4 permute(vec4 x){return mod289(((x*34.0)+1.0)*x);}
+vec4 taylorInvSqrt(vec4 r){return 1.79284291400159-0.85373472095314*r;}
+float snoise(vec3 v){
+  const vec2 C=vec2(1.0/6.0,1.0/3.0); const vec4 D=vec4(0.0,0.5,1.0,2.0);
+  vec3 i=floor(v+dot(v,C.yyy)); vec3 x0=v-i+dot(i,C.xxx);
+  vec3 g=step(x0.yzx,x0.xyz); vec3 l=1.0-g; vec3 i1=min(g.xyz,l.zxy); vec3 i2=max(g.xyz,l.zxy);
+  vec3 x1=x0-i1+C.xxx; vec3 x2=x0-i2+C.yyy; vec3 x3=x0-D.yyy;
+  i=mod289(i);
+  vec4 p=permute(permute(permute(i.z+vec4(0.0,i1.z,i2.z,1.0))+i.y+vec4(0.0,i1.y,i2.y,1.0))+i.x+vec4(0.0,i1.x,i2.x,1.0));
+  float n_=0.142857142857; vec3 ns=n_*D.wyz-D.xzx;
+  vec4 j=p-49.0*floor(p*ns.z*ns.z); vec4 x_=floor(j*ns.z); vec4 y_=floor(j-7.0*x_);
+  vec4 x=x_*ns.x+ns.yyyy; vec4 y=y_*ns.x+ns.yyyy; vec4 h=1.0-abs(x)-abs(y);
+  vec4 b0=vec4(x.xy,y.xy); vec4 b1=vec4(x.zw,y.zw);
+  vec4 s0=floor(b0)*2.0+1.0; vec4 s1=floor(b1)*2.0+1.0; vec4 sh=-step(h,vec4(0.0));
+  vec4 a0=b0.xzyw+s0.xzyw*sh.xxyy; vec4 a1=b1.xzyw+s1.xzyw*sh.zzww;
+  vec3 p0=vec3(a0.xy,h.x); vec3 p1=vec3(a0.zw,h.y); vec3 p2=vec3(a1.xy,h.z); vec3 p3=vec3(a1.zw,h.w);
+  vec4 norm=taylorInvSqrt(vec4(dot(p0,p0),dot(p1,p1),dot(p2,p2),dot(p3,p3)));
+  p0*=norm.x; p1*=norm.y; p2*=norm.z; p3*=norm.w;
+  vec4 m=max(0.6-vec4(dot(x0,x0),dot(x1,x1),dot(x2,x2),dot(x3,x3)),0.0); m=m*m;
+  return 42.0*dot(m*m,vec4(dot(p0,x0),dot(p1,x1),dot(p2,x2),dot(p3,x3)));
+}
+vec3 snoise3(vec3 x){
+  return vec3(snoise(x), snoise(x+vec3(31.416,-47.853,12.793)), snoise(x+vec3(-233.145,97.42,-11.7)));
+}
+vec3 curlNoise(vec3 p){
+  const float e=0.08;
+  vec3 dx=vec3(e,0.0,0.0), dy=vec3(0.0,e,0.0), dz=vec3(0.0,0.0,e);
+  vec3 px0=snoise3(p-dx), px1=snoise3(p+dx);
+  vec3 py0=snoise3(p-dy), py1=snoise3(p+dy);
+  vec3 pz0=snoise3(p-dz), pz1=snoise3(p+dz);
+  float x=py1.z-py0.z-pz1.y+pz0.y;
+  float y=pz1.x-pz0.x-px1.z+px0.z;
+  float z=px1.y-px0.y-py1.x+py0.x;
+  return vec3(x,y,z)/(2.0*e);
+}
+float hash12(vec2 p){ vec3 p3=fract(vec3(p.xyx)*0.1031); p3+=dot(p3,p3.yzx+33.33); return fract((p3.x+p3.y)*p3.z); }
+`;
+
+const SIM_VERT = /* glsl */`
+varying vec2 vUv;
+void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }
+`;
+
+const VEL_FRAG = /* glsl */`
+precision highp float;
+uniform sampler2D uPos, uVel, uTargetA, uTargetB;
+uniform float uMorph, uTime, uDt, uSpring, uTurb, uNoiseFreq, uDampBase, uScale, uImpulse, uMaxSpeed;
+uniform mat3 uRot;
+uniform vec3 uHandPos[2];
+uniform vec3 uHandVel[2];
+uniform vec4 uHandParams[2]; // x mode (1 repel, 2 attract, 3 pin), y radius, z strength, w active
+varying vec2 vUv;
+${GLSL_NOISE}
+void main(){
+  vec4 P = texture2D(uPos, vUv); vec3 p = P.xyz;
+  vec3 v = texture2D(uVel, vUv).xyz;
+  vec3 tA = texture2D(uTargetA, vUv).xyz;
+  vec3 tB = texture2D(uTargetB, vUv).xyz;
+  float m = smoothstep(0.0, 1.0, uMorph);
+  vec3 tgt = uRot * (mix(tA, tB, m) * uScale);
+  vec3 toT = tgt - p;
+  v += toT * uSpring * uDt;
+  vec3 cn = curlNoise(p * uNoiseFreq + vec3(0.0, uTime * 0.06, uTime * 0.04));
+  v += cn * uTurb * (0.35 + P.w * 2.0) * uDt;
+  for (int i = 0; i < 2; i++) {
+    vec4 hp = uHandParams[i];
+    if (hp.w < 0.5) continue;
+    vec3 d = p - uHandPos[i];
+    float r = length(d) + 1e-4;
+    vec3 dir = d / r;
+    float fall = exp(-(r * r) / (hp.y * hp.y));
+    float wide = exp(-r / (hp.y * 2.6));
+    if (hp.x < 1.5) {
+      // open palm: shove + wind
+      v += dir * fall * hp.z * uDt;
+      v += uHandVel[i] * (fall * 1.6 + wide * 0.25) * uDt;
+    } else if (hp.x < 2.5) {
+      // fist: gravity well with a swirl; a short-range push keeps a hollow core so an accretion ring forms
+      float core = exp(-(r * r) / (0.42 * 0.42));
+      v -= dir * (fall * hp.z * 0.8 + wide * hp.z * 0.07 - core * hp.z * 1.6) * uDt;
+      vec3 tang = cross(vec3(0.0, 0.0, 1.0), dir);
+      v += tang * (fall * 1.1 + wide * 0.35) * hp.z * uDt;
+      v += uHandVel[i] * fall * 0.8 * uDt;
+    } else {
+      // pinch / fingertip: tight knot that orbits
+      v -= dir * (fall * hp.z + wide * hp.z * 0.08) * uDt;
+      vec3 tang = cross(vec3(0.0, 1.0, 0.0), dir);
+      v += tang * fall * hp.z * 0.55 * uDt;
+      v += uHandVel[i] * fall * 1.2 * uDt;
+    }
+  }
+  if (uImpulse > 0.0) {
+    vec3 radial = normalize(p + vec3(0.0013, -0.0007, 0.0011));
+    v += radial * uImpulse * (0.55 + 0.9 * hash12(vUv * 913.7));
+    v += cn * uImpulse * 0.35;
+  }
+  v *= pow(uDampBase, uDt * 60.0);
+  float sp = length(v);
+  if (sp > uMaxSpeed) v *= uMaxSpeed / sp;
+  gl_FragColor = vec4(v, 1.0);
+}
+`;
+
+const POS_FRAG = /* glsl */`
+precision highp float;
+uniform sampler2D uPos, uVel;
+uniform float uDt, uHeatK;
+varying vec2 vUv;
+void main(){
+  vec4 P = texture2D(uPos, vUv);
+  vec3 v = texture2D(uVel, vUv).xyz;
+  vec3 p = P.xyz + v * uDt;
+  float heat = max(P.w * pow(0.965, uDt * 60.0), clamp(length(v) * uHeatK, 0.0, 1.0));
+  gl_FragColor = vec4(p, heat);
+}
+`;
+
+const POINT_VERT = /* glsl */`
+precision highp float;
+attribute vec2 aUv;
+attribute float aRand;
+uniform sampler2D uPos;
+uniform float uSize, uPR, uScale, uTime;
+uniform vec3 uColA, uColB, uColC;
+varying vec3 vCol;
+varying float vSoft;
+void main(){
+  vec4 P = texture2D(uPos, aUv);
+  vec3 pos = P.xyz; float heat = P.w;
+  vec4 mv = modelViewMatrix * vec4(pos, 1.0);
+  gl_Position = projectionMatrix * mv;
+  float depth = max(-mv.z, 0.5);
+  float sz = uSize * (0.5 + 1.0 * aRand * aRand) * (1.0 + heat * 0.8);
+  gl_PointSize = clamp(sz * uPR * (10.0 / depth), 0.0, 48.0);
+  float t = clamp(length(pos) / (3.3 * uScale), 0.0, 1.0);
+  t = clamp(t + (aRand - 0.5) * 0.4 + 0.08 * sin(uTime * 0.4 + aRand * 6.2831), 0.0, 1.0);
+  vec3 base = mix(uColA, uColB, t);
+  vec3 col = mix(base, uColC, clamp(heat * 1.15, 0.0, 1.0));
+  float twinkle = 0.85 + 0.3 * sin(uTime * (2.0 + aRand * 5.0) + aRand * 40.0);
+  vCol = col * (0.3 + heat * 0.9 + aRand * 0.12) * twinkle;
+  vSoft = 0.55 + 0.45 * aRand;
+}
+`;
+
+const POINT_FRAG = /* glsl */`
+precision highp float;
+varying vec3 vCol;
+varying float vSoft;
+void main(){
+  vec2 c = gl_PointCoord - 0.5;
+  float d = length(c) * 2.0;
+  if (d > 1.0) discard;
+  float a = pow(1.0 - d, 1.6 + vSoft * 1.2);
+  gl_FragColor = vec4(vCol * a, a);
+}
+`;
+
+const SPARK_VERT = /* glsl */`
+precision highp float;
+attribute float aLife;
+attribute float aSize;
+uniform float uPR;
+varying float vLife;
+void main(){
+  vec4 mv = modelViewMatrix * vec4(position, 1.0);
+  gl_Position = projectionMatrix * mv;
+  float depth = max(-mv.z, 0.5);
+  gl_PointSize = clamp(aSize * uPR * (10.0 / depth) * (0.4 + 0.6 * aLife), 0.0, 40.0);
+  vLife = aLife;
+}
+`;
+
+const SPARK_FRAG = /* glsl */`
+precision highp float;
+uniform vec3 uColor;
+varying float vLife;
+void main(){
+  vec2 c = gl_PointCoord - 0.5;
+  float d = length(c) * 2.0;
+  if (d > 1.0 || vLife <= 0.0) discard;
+  float a = pow(1.0 - d, 2.2) * vLife;
+  gl_FragColor = vec4(uColor * (0.8 + 1.4 * vLife) * a, a);
+}
+`;
+
+const STAR_VERT = /* glsl */`
+precision highp float;
+attribute float aSize;
+attribute float aPhase;
+uniform float uPR, uTime;
+varying float vA;
+void main(){
+  vec4 mv = modelViewMatrix * vec4(position, 1.0);
+  gl_Position = projectionMatrix * mv;
+  gl_PointSize = aSize * uPR;
+  vA = 0.55 + 0.45 * sin(uTime * 0.7 + aPhase);
+}
+`;
+const STAR_FRAG = /* glsl */`
+precision highp float;
+varying float vA;
+void main(){
+  vec2 c = gl_PointCoord - 0.5; float d = length(c) * 2.0; if (d > 1.0) discard;
+  float a = pow(1.0 - d, 2.0) * vA * 0.5;
+  gl_FragColor = vec4(vec3(0.75, 0.8, 1.0) * a, a);
+}
+`;
+// ───────────────────────── shapes ─────────────────────────
+// Each shape fills a Float32Array(N*4) with xyz targets (w unused). Units: the cloud spans roughly ±3.
+const rnd = Math.random;
+function gauss(){ let u = 0, v = 0; while (u === 0) u = rnd(); while (v === 0) v = rnd(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); }
+function rotX(a, y, z, c = Math.cos(a), s = Math.sin(a)){ return [y * c - z * s, y * s + z * c]; }
+function rotZ(a, x, y, c = Math.cos(a), s = Math.sin(a)){ return [x * c - y * s, x * s + y * c]; }
+
+function shapeGalaxy(N){
+  const a = new Float32Array(N * 4);
+  for (let i = 0; i < N; i++){
+    let x, y, z;
+    if (rnd() < 0.13){ // bulge
+      const r = Math.abs(gauss()) * 0.5; const th = rnd() * Math.PI * 2; const ph = Math.acos(2 * rnd() - 1);
+      x = r * Math.sin(ph) * Math.cos(th); z = r * Math.sin(ph) * Math.sin(th); y = r * Math.cos(ph) * 0.55;
+    } else {
+      const t = Math.pow(rnd(), 0.72); const r = 0.3 + t * 3.5; const arm = i % 3;
+      const spread = 0.13 + 0.38 * (1 - t);
+      const th = r * 1.3 + arm * (Math.PI * 2 / 3) + gauss() * spread;
+      x = r * Math.cos(th); z = r * Math.sin(th);
+      y = gauss() * 0.085 * (1.4 - t * 0.7);
+    }
+    [y, z] = rotX(1.0, y, z); [x, y] = rotZ(-0.25, x, y);
+    a[i * 4] = x; a[i * 4 + 1] = y; a[i * 4 + 2] = z;
+  }
+  return a;
+}
+
+function shapeSaturn(N){
+  const a = new Float32Array(N * 4);
+  const tilt = 0.6, roll = 0.25;
+  for (let i = 0; i < N; i++){
+    let x, y, z;
+    if (rnd() < 0.62){
+      let gx = gauss(), gy = gauss(), gz = gauss(); const l = Math.hypot(gx, gy, gz) || 1;
+      const r = 1.65 + gauss() * 0.025;
+      x = gx / l * r; y = gy / l * r; z = gz / l * r;
+      // banded brightness is a color job; here just a few latitude ridges
+      y += Math.sin(y * 9.0) * 0.012;
+    } else {
+      let r;
+      do { r = 2.35 + rnd() * 1.75; } while ((r > 3.05 && r < 3.22 && rnd() < 0.9) || (r > 3.6 && rnd() < 0.5));
+      const th = rnd() * Math.PI * 2;
+      x = r * Math.cos(th); z = r * Math.sin(th); y = gauss() * 0.02;
+    }
+    [y, z] = rotX(tilt, y, z); [x, y] = rotZ(roll, x, y);
+    a[i * 4] = x; a[i * 4 + 1] = y; a[i * 4 + 2] = z;
+  }
+  return a;
+}
+
+function shapeKnot(N){
+  const a = new Float32Array(N * 4);
+  const p = 2, q = 3, R0 = 2.0, r1 = 0.78, tube = 0.3;
+  const curve = (t) => { const r = R0 + r1 * Math.cos(q * t); return [r * Math.cos(p * t), r * Math.sin(p * t), r1 * Math.sin(q * t)]; };
+  for (let i = 0; i < N; i++){
+    const t = rnd() * Math.PI * 2; const e = 1e-3;
+    const c = curve(t), c2 = curve(t + e);
+    let tx = c2[0] - c[0], ty = c2[1] - c[1], tz = c2[2] - c[2]; const tl = Math.hypot(tx, ty, tz) || 1; tx /= tl; ty /= tl; tz /= tl;
+    // normal = T x up
+    let nx = ty * 1 - tz * 0, ny = tz * 0 - tx * 1, nz = tx * 0 - ty * 0; // cross(T,(0,0,1)) = (ty, -tx, 0)
+    nx = ty; ny = -tx; nz = 0; const nl = Math.hypot(nx, ny, nz) || 1; nx /= nl; ny /= nl; nz /= nl;
+    const bx = ty * nz - tz * ny, by = tz * nx - tx * nz, bz = tx * ny - ty * nx;
+    const ang = rnd() * Math.PI * 2; const rr = tube * (0.7 + 0.3 * Math.sqrt(rnd()));
+    const ca = Math.cos(ang) * rr, sa = Math.sin(ang) * rr;
+    let x = c[0] + nx * ca + bx * sa, y = c[1] + ny * ca + by * sa, z = c[2] + nz * ca + bz * sa;
+    [y, z] = rotX(1.05, y, z);
+    a[i * 4] = x; a[i * 4 + 1] = y; a[i * 4 + 2] = z;
+  }
+  return a;
+}
+
+function shapeHeart(N){
+  const a = new Float32Array(N * 4);
+  const f = (x, y, z) => { const q = x * x + 2.25 * z * z + y * y - 1; return q * q * q - x * x * y * y * y - 0.1125 * z * z * y * y * y; };
+  let i = 0, tries = 0, maxTries = N * 80;
+  while (i < N && tries < maxTries){
+    tries++;
+    const x = (rnd() * 2 - 1) * 1.35, y = rnd() * 2.65 - 1.25, z = (rnd() * 2 - 1) * 0.8;
+    const v = f(x, y, z);
+    if (v <= 0 && (v >= -0.12 || rnd() < 0.08)){ a[i * 4] = x * 2.05; a[i * 4 + 1] = (y - 0.05) * 2.05; a[i * 4 + 2] = z * 2.05; i++; }
+  }
+  while (i < N){ // fallback fill (never expected)
+    const x = (rnd() * 2 - 1) * 1.35, y = rnd() * 2.65 - 1.25, z = (rnd() * 2 - 1) * 0.8;
+    if (f(x, y, z) <= 0){ a[i * 4] = x * 2.05; a[i * 4 + 1] = (y - 0.05) * 2.05; a[i * 4 + 2] = z * 2.05; i++; }
+  }
+  return a;
+}
+
+function shapeHelix(N){
+  const a = new Float32Array(N * 4);
+  const H = 3.4, turns = 2.3, rad = 1.05, rungs = 22;
+  const strand = (y, s) => { const th = (y / (2 * H)) * Math.PI * 2 * turns + s * Math.PI; return [Math.cos(th) * rad, Math.sin(th) * rad]; };
+  for (let i = 0; i < N; i++){
+    let x, y, z;
+    if (rnd() < 0.56){
+      y = (rnd() * 2 - 1) * H; const s = i & 1; const [sx, sz] = strand(y, s);
+      x = sx + gauss() * 0.075; z = sz + gauss() * 0.075; y += gauss() * 0.03;
+    } else {
+      const k = Math.floor(rnd() * rungs); y = -H + (k + 0.5) * (2 * H / rungs);
+      const [ax, az] = strand(y, 0), [bx, bz] = strand(y, 1); const u = rnd();
+      x = ax + (bx - ax) * u + gauss() * 0.035; z = az + (bz - az) * u + gauss() * 0.035; y += gauss() * 0.035;
+    }
+    [x, z] = rotZ(0.0, x, z); // keep upright
+    a[i * 4] = x; a[i * 4 + 1] = y; a[i * 4 + 2] = z;
+  }
+  return a;
+}
+
+function shapeLorenz(N){
+  const a = new Float32Array(N * 4);
+  const sig = 10, rho = 28, beta = 8 / 3, dt = 0.0045, traj = 6, per = Math.ceil(N / traj);
+  let i = 0;
+  for (let t = 0; t < traj && i < N; t++){
+    let x = 0.1 + t * 0.37, y = 0.2 - t * 0.21, z = 20 + t * 1.3;
+    for (let w = 0; w < 1500; w++){ const dx = sig * (y - x), dy = x * (rho - z) - y, dz = x * y - beta * z; x += dx * dt; y += dy * dt; z += dz * dt; }
+    for (let k = 0; k < per && i < N; k++, i++){
+      const dx = sig * (y - x), dy = x * (rho - z) - y, dz = x * y - beta * z; x += dx * dt; y += dy * dt; z += dz * dt;
+      a[i * 4] = x * 0.125 + gauss() * 0.012; a[i * 4 + 1] = (z - 26) * 0.125 + gauss() * 0.012; a[i * 4 + 2] = y * 0.125 + gauss() * 0.012;
+    }
+  }
+  return a;
+}
+
+function shapeLattice(N){
+  const a = new Float32Array(N * 4);
+  const n = Math.max(2, Math.floor(Math.cbrt(N))); const side = 5.0, step = side / (n - 1);
+  let i = 0;
+  for (let xi = 0; xi < n && i < N; xi++) for (let yi = 0; yi < n && i < N; yi++) for (let zi = 0; zi < n && i < N; zi++, i++){
+    a[i * 4] = -side / 2 + xi * step; a[i * 4 + 1] = -side / 2 + yi * step; a[i * 4 + 2] = -side / 2 + zi * step;
+  }
+  for (; i < N; i++){ a[i * 4] = (rnd() - 0.5) * side; a[i * 4 + 1] = (rnd() - 0.5) * side; a[i * 4 + 2] = (rnd() - 0.5) * side; }
+  return a;
+}
+
+async function shapeText(N, text = 'STARDUST'){
+  const a = new Float32Array(N * 4);
+  const W = 2048, H = 512;
+  const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+  const ctx = cv.getContext('2d', { willReadFrequently: true });
+  try { await document.fonts.load('800 200px Syne'); } catch (e) { /* fallback font */ }
+  ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  let size = 230; ctx.font = `800 ${size}px Syne, 'Arial Black', Impact, sans-serif`;
+  const spacing = 0.12;
+  const measure = () => { let w = 0; for (const ch of text) w += ctx.measureText(ch).width + size * spacing; return w - size * spacing; };
+  while (measure() > W * 0.92 && size > 60){ size -= 6; ctx.font = `800 ${size}px Syne, 'Arial Black', Impact, sans-serif`; }
+  let x = (W - measure()) / 2;
+  for (const ch of text){ const w = ctx.measureText(ch).width; ctx.fillText(ch, x + w / 2, H / 2 + size * 0.04); x += w + size * spacing; }
+  const data = ctx.getImageData(0, 0, W, H).data;
+  const cand = [];
+  for (let p = 0; p < W * H; p++) if (data[p * 4 + 3] > 110) cand.push(p);
+  if (cand.length === 0) return shapeGalaxy(N);
+  const scale = 9.2 / W;
+  for (let i = 0; i < N; i++){
+    const p = cand[Math.floor(rnd() * cand.length)];
+    const px = (p % W) + rnd(), py = Math.floor(p / W) + rnd();
+    a[i * 4] = (px - W / 2) * scale; a[i * 4 + 1] = (H / 2 - py) * scale; a[i * 4 + 2] = gauss() * 0.11;
+  }
+  return a;
+}
+
+const SHAPES = [
+  { name: 'Galaxy',     sub: 'three arms · dust lane',       make: shapeGalaxy,  turb: 1.0, spring: 1.0 },
+  { name: 'Knot',       sub: 'torus knot 2 · 3',             make: shapeKnot,    turb: 0.8, spring: 1.1 },
+  { name: 'Heart',      sub: 'taubin surface',               make: shapeHeart,   turb: 0.7, spring: 1.2 },
+  { name: 'Helix',      sub: 'double strand · 22 rungs',     make: shapeHelix,   turb: 0.6, spring: 1.2 },
+  { name: 'Saturn',     sub: 'ring gap at 3.1 radii',        make: shapeSaturn,  turb: 0.75, spring: 1.1 },
+  { name: 'Lorenz',     sub: 'σ 10 · ρ 28 · β 8⁄3',          make: shapeLorenz,  turb: 0.9, spring: 1.0 },
+  { name: 'Lattice',    sub: '64 × 64 × 64',                 make: shapeLattice, turb: 0.35, spring: 1.4 },
+  { name: 'Stardust',   sub: 'the name in light',            make: shapeText,    turb: 0.5, spring: 1.3 },
+];
+
+const PALETTES = [
+  { name: 'Nebula',  a: '#4f7cff', b: '#ff4fd8', c: '#ffffff' },
+  { name: 'Ember',   a: '#ff3d00', b: '#ffc400', c: '#fff3c0' },
+  { name: 'Aurora',  a: '#00ffa3', b: '#5b3cff', c: '#c8fff4' },
+  { name: 'Ice',     a: '#a8e8ff', b: '#2a4bff', c: '#ffffff' },
+  { name: 'Rose',    a: '#ff7eb6', b: '#7a1fff', c: '#ffe4f3' },
+  { name: 'Toxic',   a: '#c6ff00', b: '#00e5ff', c: '#ffffff' },
+];
+// ───────────────────────── GPU simulation ─────────────────────────
+class ParticleSim {
+  constructor(renderer, size){
+    this.renderer = renderer; this.size = size; this.count = size * size;
+    const T = THREE;
+    const rtOpts = { type: T.FloatType, format: T.RGBAFormat, minFilter: T.NearestFilter, magFilter: T.NearestFilter, depthBuffer: false, stencilBuffer: false, generateMipmaps: false };
+    this.pos = [new T.WebGLRenderTarget(size, size, rtOpts), new T.WebGLRenderTarget(size, size, rtOpts)];
+    this.vel = [new T.WebGLRenderTarget(size, size, rtOpts), new T.WebGLRenderTarget(size, size, rtOpts)];
+    this.cur = 0;
+    this.targetA = this.makeDataTex(new Float32Array(this.count * 4));
+    this.targetB = this.makeDataTex(new Float32Array(this.count * 4));
+    this.curTarget = new Float32Array(this.count * 4); // CPU copy of the effective target (for mid-morph switches)
+    this.morph = 1;
+
+    this.cam = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+    const quad = new T.PlaneGeometry(2, 2);
+    this.velMat = new T.ShaderMaterial({
+      vertexShader: SIM_VERT, fragmentShader: VEL_FRAG, depthTest: false, depthWrite: false,
+      uniforms: {
+        uPos: { value: null }, uVel: { value: null }, uTargetA: { value: this.targetA }, uTargetB: { value: this.targetB },
+        uMorph: { value: 1 }, uTime: { value: 0 }, uDt: { value: 1 / 60 }, uSpring: { value: 3.0 }, uTurb: { value: 1.4 },
+        uNoiseFreq: { value: 0.55 }, uDampBase: { value: 0.93 }, uScale: { value: 1 }, uImpulse: { value: 0 }, uMaxSpeed: { value: 30 },
+        uRot: { value: new T.Matrix3() },
+        uHandPos: { value: [new T.Vector3(), new T.Vector3()] },
+        uHandVel: { value: [new T.Vector3(), new T.Vector3()] },
+        uHandParams: { value: [new T.Vector4(), new T.Vector4()] },
+      }
+    });
+    this.posMat = new T.ShaderMaterial({
+      vertexShader: SIM_VERT, fragmentShader: POS_FRAG, depthTest: false, depthWrite: false,
+      uniforms: { uPos: { value: null }, uVel: { value: null }, uDt: { value: 1 / 60 }, uHeatK: { value: 0.09 } }
+    });
+    this.velScene = new T.Scene(); this.velScene.add(new T.Mesh(quad, this.velMat));
+    this.posScene = new T.Scene(); this.posScene.add(new T.Mesh(quad, this.posMat));
+    this.seedMat = new T.ShaderMaterial({ vertexShader: SIM_VERT, fragmentShader: `precision highp float; uniform sampler2D uTex; varying vec2 vUv; void main(){ gl_FragColor = texture2D(uTex, vUv); }`, uniforms: { uTex: { value: null } }, depthTest: false, depthWrite: false });
+    this.seedScene = new T.Scene(); this.seedScene.add(new T.Mesh(quad, this.seedMat));
+    this.zeroMat = new T.ShaderMaterial({ vertexShader: SIM_VERT, fragmentShader: `precision highp float; void main(){ gl_FragColor = vec4(0.0); }`, depthTest: false, depthWrite: false });
+    this.zeroScene = new T.Scene(); this.zeroScene.add(new T.Mesh(quad, this.zeroMat));
+  }
+  makeDataTex(arr){
+    const t = new THREE.DataTexture(arr, this.size, this.size, THREE.RGBAFormat, THREE.FloatType);
+    t.minFilter = t.magFilter = THREE.NearestFilter; t.generateMipmaps = false; t.needsUpdate = true; return t;
+  }
+  // write arr into a render target via a copy pass
+  blit(arr, rt){
+    const tex = this.makeDataTex(arr); this.seedMat.uniforms.uTex.value = tex;
+    this.renderer.setRenderTarget(rt); this.renderer.render(this.seedScene, this.cam); this.renderer.setRenderTarget(null); tex.dispose();
+  }
+  seed(arr){ // initial positions: scattered far out so they fly in
+    const N = this.count, a = new Float32Array(N * 4);
+    for (let i = 0; i < N; i++){ const r = 9 + Math.random() * 6; const th = Math.random() * 6.2832, ph = Math.acos(2 * Math.random() - 1);
+      a[i * 4] = r * Math.sin(ph) * Math.cos(th); a[i * 4 + 1] = r * Math.sin(ph) * Math.sin(th); a[i * 4 + 2] = r * Math.cos(ph); a[i * 4 + 3] = 1.0; }
+    this.blit(a, this.pos[0]); this.blit(a, this.pos[1]);
+    this.renderer.setRenderTarget(this.vel[0]); this.renderer.render(this.zeroScene, this.cam);
+    this.renderer.setRenderTarget(this.vel[1]); this.renderer.render(this.zeroScene, this.cam);
+    this.renderer.setRenderTarget(null);
+    this.setTargetImmediate(arr);
+  }
+  setTargetImmediate(arr){
+    this.curTarget.set(arr);
+    this.targetA.image.data.set(arr); this.targetA.needsUpdate = true;
+    this.targetB.image.data.set(arr); this.targetB.needsUpdate = true;
+    this.morph = 1;
+  }
+  morphTo(arr){
+    // freeze the current effective target into A, new into B
+    const m = this.morph, s = m * m * (3 - 2 * m);
+    const A = this.targetA.image.data, B = this.targetB.image.data, C = this.curTarget;
+    if (s < 0.999){ for (let i = 0; i < C.length; i++) C[i] = A[i] + (B[i] - A[i]) * s; } else { C.set(B); }
+    A.set(C); this.targetA.needsUpdate = true;
+    B.set(arr); this.targetB.needsUpdate = true;
+    this.morph = 0;
+  }
+  step(dt, time){
+    const u = this.velMat.uniforms;
+    u.uPos.value = this.pos[this.cur].texture; u.uVel.value = this.vel[this.cur].texture; u.uDt.value = dt; u.uTime.value = time; u.uMorph.value = this.morph;
+    const nxt = 1 - this.cur;
+    this.renderer.setRenderTarget(this.vel[nxt]); this.renderer.render(this.velScene, this.cam);
+    const p = this.posMat.uniforms;
+    p.uPos.value = this.pos[this.cur].texture; p.uVel.value = this.vel[nxt].texture; p.uDt.value = dt;
+    this.renderer.setRenderTarget(this.pos[nxt]); this.renderer.render(this.posScene, this.cam);
+    this.renderer.setRenderTarget(null);
+    this.cur = nxt;
+    u.uImpulse.value = 0;
+  }
+  get posTexture(){ return this.pos[this.cur].texture; }
+}
+
+function makeParticlePoints(sim){
+  const N = sim.count, size = sim.size;
+  const geo = new THREE.BufferGeometry();
+  const pos = new Float32Array(N * 3), uv = new Float32Array(N * 2), rnd = new Float32Array(N);
+  for (let i = 0; i < N; i++){ uv[i * 2] = ((i % size) + 0.5) / size; uv[i * 2 + 1] = (Math.floor(i / size) + 0.5) / size; rnd[i] = Math.random(); }
+  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  geo.setAttribute('aUv', new THREE.BufferAttribute(uv, 2));
+  geo.setAttribute('aRand', new THREE.BufferAttribute(rnd, 1));
+  geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 100);
+  const mat = new THREE.ShaderMaterial({
+    vertexShader: POINT_VERT, fragmentShader: POINT_FRAG, transparent: true, depthTest: false, depthWrite: false, blending: THREE.AdditiveBlending,
+    uniforms: { uPos: { value: null }, uSize: { value: 1.7 }, uPR: { value: 1 }, uScale: { value: 1 }, uTime: { value: 0 },
+      uColA: { value: new THREE.Color('#4f7cff') }, uColB: { value: new THREE.Color('#ff4fd8') }, uColC: { value: new THREE.Color('#ffffff') } }
+  });
+  const pts = new THREE.Points(geo, mat); pts.frustumCulled = false; return pts;
+}
+
+class Sparks {
+  constructor(max = 2600){
+    this.max = max; this.pos = new Float32Array(max * 3); this.vel = new Float32Array(max * 3); this.life = new Float32Array(max); this.maxLife = new Float32Array(max); this.size = new Float32Array(max); this.head = 0;
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(this.pos, 3));
+    this.lifeAttr = new THREE.BufferAttribute(new Float32Array(max), 1); geo.setAttribute('aLife', this.lifeAttr);
+    geo.setAttribute('aSize', new THREE.BufferAttribute(this.size, 1));
+    geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 100);
+    this.mat = new THREE.ShaderMaterial({ vertexShader: SPARK_VERT, fragmentShader: SPARK_FRAG, transparent: true, depthTest: false, depthWrite: false, blending: THREE.AdditiveBlending,
+      uniforms: { uPR: { value: 1 }, uColor: { value: new THREE.Color('#ffffff') } } });
+    this.points = new THREE.Points(geo, this.mat); this.points.frustumCulled = false;
+  }
+  emit(x, y, z, vx, vy, vz, n, spread = 1.4){
+    for (let k = 0; k < n; k++){
+      const i = this.head; this.head = (this.head + 1) % this.max;
+      this.pos[i * 3] = x; this.pos[i * 3 + 1] = y; this.pos[i * 3 + 2] = z;
+      this.vel[i * 3] = vx * 0.35 + gauss() * spread; this.vel[i * 3 + 1] = vy * 0.35 + gauss() * spread; this.vel[i * 3 + 2] = vz * 0.35 + gauss() * spread;
+      this.maxLife[i] = this.life[i] = 0.45 + Math.random() * 0.6; this.size[i] = 2.5 + Math.random() * 4;
+    }
+    this.points.geometry.attributes.aSize.needsUpdate = true;
+  }
+  update(dt){
+    const L = this.lifeAttr.array;
+    for (let i = 0; i < this.max; i++){
+      if (this.life[i] <= 0){ L[i] = 0; continue; }
+      this.life[i] -= dt; const f = Math.pow(0.9, dt * 60);
+      this.vel[i * 3] *= f; this.vel[i * 3 + 1] = this.vel[i * 3 + 1] * f + 0.6 * dt; this.vel[i * 3 + 2] *= f;
+      this.pos[i * 3] += this.vel[i * 3] * dt; this.pos[i * 3 + 1] += this.vel[i * 3 + 1] * dt; this.pos[i * 3 + 2] += this.vel[i * 3 + 2] * dt;
+      L[i] = Math.max(0, this.life[i] / this.maxLife[i]);
+    }
+    this.points.geometry.attributes.position.needsUpdate = true; this.lifeAttr.needsUpdate = true;
+  }
+}
+
+function makeStarfield(n = 2200){
+  const geo = new THREE.BufferGeometry(); const p = new Float32Array(n * 3), s = new Float32Array(n), ph = new Float32Array(n);
+  for (let i = 0; i < n; i++){ const r = 40 + Math.random() * 30; const th = Math.random() * 6.2832, phi = Math.acos(2 * Math.random() - 1);
+    p[i * 3] = r * Math.sin(phi) * Math.cos(th); p[i * 3 + 1] = r * Math.sin(phi) * Math.sin(th); p[i * 3 + 2] = r * Math.cos(phi); s[i] = 1 + Math.random() * 2.2; ph[i] = Math.random() * 6.2832; }
+  geo.setAttribute('position', new THREE.BufferAttribute(p, 3)); geo.setAttribute('aSize', new THREE.BufferAttribute(s, 1)); geo.setAttribute('aPhase', new THREE.BufferAttribute(ph, 1));
+  const mat = new THREE.ShaderMaterial({ vertexShader: STAR_VERT, fragmentShader: STAR_FRAG, transparent: true, depthTest: false, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { uPR: { value: 1 }, uTime: { value: 0 } } });
+  const pts = new THREE.Points(geo, mat); pts.frustumCulled = false; return pts;
+}
+
+function makeGlowTexture(){
+  const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d');
+  const grd = g.createRadialGradient(64, 64, 0, 64, 64, 64); grd.addColorStop(0, 'rgba(255,255,255,1)'); grd.addColorStop(0.35, 'rgba(255,255,255,.35)'); grd.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = grd; g.fillRect(0, 0, 128, 128);
+  const t = new THREE.CanvasTexture(c); return t;
+}
+
+function makeBackdrop(){
+  const geo = new THREE.PlaneGeometry(2, 2);
+  const mat = new THREE.ShaderMaterial({ depthTest: false, depthWrite: false,
+    vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.99999, 1.0); }`,
+    fragmentShader: `precision highp float; varying vec2 vUv; uniform float uAspect;
+      void main(){ vec2 p = (vUv - vec2(0.5, 0.42)) * vec2(uAspect, 1.0); float r = length(p);
+        vec3 c = mix(vec3(0.055, 0.07, 0.165), vec3(0.016, 0.02, 0.05), smoothstep(0.0, 0.8, r));
+        gl_FragColor = vec4(c, 1.0); }`,
+    uniforms: { uAspect: { value: 1 } } });
+  const m = new THREE.Mesh(geo, mat); m.frustumCulled = false; m.renderOrder = -10; return m;
+}
+// ───────────────────────── hand tracking (MediaPipe) ─────────────────────────
+const MP_VER = '0.10.14';
+const MP_URL = `https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@${MP_VER}/vision_bundle.mjs`;
+const MP_WASM = `https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@${MP_VER}/wasm`;
+const MP_MODEL = 'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task';
+const HAND_CONNECTIONS = [[0,1],[1,2],[2,3],[3,4],[0,5],[5,6],[6,7],[7,8],[5,9],[9,10],[10,11],[11,12],[9,13],[13,14],[14,15],[15,16],[13,17],[17,18],[18,19],[19,20],[0,17]];
+const FINGERTIPS = [4, 8, 12, 16, 20];
+
+class HandTracker {
+  constructor(video){
+    this.video = video; this.status = 'idle'; this.landmarker = null; this.lastVideoTime = -1; this.error = null;
+    this.loadPromise = null; this.stream = null; this.delegate = 'GPU'; this.fake = null; this.lastMs = 0;
+  }
+  load(){
+    if (this.loadPromise) return this.loadPromise;
+    this.status = 'loading';
+    this.loadPromise = (async () => {
+      try {
+        const mp = await import(MP_URL);
+        const fileset = await mp.FilesetResolver.forVisionTasks(MP_WASM);
+        const make = (delegate) => mp.HandLandmarker.createFromOptions(fileset, {
+          baseOptions: { modelAssetPath: MP_MODEL, delegate }, runningMode: 'VIDEO', numHands: 2,
+          minHandDetectionConfidence: 0.55, minHandPresenceConfidence: 0.55, minTrackingConfidence: 0.5 });
+        try { this.landmarker = await make('GPU'); }
+        catch (e) { this.delegate = 'CPU'; this.landmarker = await make('CPU'); }
+        this.status = 'ready'; return true;
+      } catch (e) { this.error = e; this.status = 'failed'; console.warn('[stardust] hand model failed to load', e); return false; }
+    })();
+    return this.loadPromise;
+  }
+  async startCamera(){
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) throw new Error('This browser does not expose a camera API');
+    const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 } }, audio: false });
+    this.stream = stream; this.video.srcObject = stream;
+    try { await this.video.play(); } catch (e) { /* autoplay attr handles it */ }
+    if (this.video.readyState < 2) await new Promise((r) => { this.video.onloadeddata = () => r(); setTimeout(r, 2500); });
+    return true;
+  }
+  stopCamera(){ if (this.stream){ for (const t of this.stream.getTracks()) t.stop(); this.stream = null; } this.video.srcObject = null; this.lastVideoTime = -1; }
+  get cameraOn(){ return !!this.stream; }
+  get aspect(){ return (this.video.videoWidth && this.video.videoHeight) ? this.video.videoWidth / this.video.videoHeight : 4 / 3; }
+  // → array of landmark arrays; undefined = no new video frame yet; null = not running
+  detect(nowMs){
+    if (this.fake) return this.fake;
+    if (!this.landmarker || !this.stream || this.video.readyState < 2) return null;
+    if (this.video.currentTime === this.lastVideoTime) return undefined;
+    this.lastVideoTime = this.video.currentTime;
+    const ts = Math.max(nowMs, this.lastMs + 1); this.lastMs = ts;
+    try { const res = this.landmarker.detectForVideo(this.video, ts); return res.landmarks || []; }
+    catch (e) { return []; }
+  }
+}
+
+// ── gesture classifier ──
+// lm: 21 normalized {x,y,z}; aspect makes the units isotropic. prev = previous stable gesture (hysteresis for pinch).
+function classifyGesture(lm, aspect = 1, prev = 'none'){
+  const P = lm.map((p) => ({ x: p.x * aspect, y: p.y, z: (p.z || 0) * aspect }));
+  const d = (i, j) => Math.hypot(P[i].x - P[j].x, P[i].y - P[j].y, P[i].z - P[j].z);
+  const palm = d(0, 9) + 1e-6;
+  const ext = (tip, pip) => d(tip, 0) > d(pip, 0) * 1.18;
+  const f = [ext(8, 6), ext(12, 10), ext(16, 14), ext(20, 18)];
+  const n = (f[0] ? 1 : 0) + (f[1] ? 1 : 0) + (f[2] ? 1 : 0) + (f[3] ? 1 : 0);
+  const thumbOut = d(4, 17) > d(3, 17) * 1.08 && d(4, 5) > 0.5 * palm;
+  const pinchD = d(4, 8) / palm;
+  const pinchOn = prev === 'pinch' ? pinchD < 0.46 : pinchD < 0.3;
+  if (pinchOn && d(8, 0) > 1.0 * palm && !(f[1] && f[2] && f[3] && d(8, 0) > 1.6 * palm)) return 'pinch';
+  if (n === 0){
+    if (thumbOut && (P[0].y - P[4].y) > 0.8 * palm) return 'thumbs';
+    return 'fist';
+  }
+  if (f[0] && f[1] && !f[2] && !f[3]) return 'victory';
+  if (f[0] && !f[1] && !f[2] && !f[3]) return 'point';
+  if (n >= 3) return 'open';
+  return 'none';
+}
+
+// ── per-slot smoothed hand state ──
+class HandSlot {
+  constructor(i){
+    this.i = i; this.active = false; this.missing = 0; this.lm = null; this.gesture = 'none'; this.cand = 'none'; this.candCount = 0;
+    this.center = new THREE.Vector3(); this.prevCenter = new THREE.Vector3(); this.vel = new THREE.Vector3();
+    this.world = Array.from({ length: 21 }, () => new THREE.Vector3()); this.depth = 0; this.palm = 0.2;
+    this.gestureSince = 0; this.lastFire = 0; this.pinchPrev = null; this.nx = 0.5; this.ny = 0.5;
+  }
+  reset(){ this.active = false; this.missing = 0; this.lm = null; this.gesture = 'none'; this.cand = 'none'; this.candCount = 0; this.vel.set(0, 0, 0); this.pinchPrev = null; }
+}
+
+function palmCenter2D(lm){ let x = 0, y = 0; for (const k of [0, 5, 9, 13, 17]){ x += lm[k].x; y += lm[k].y; } return [x / 5, y / 5]; }
+
+class HandManager {
+  constructor(opts){
+    this.slots = [new HandSlot(0), new HandSlot(1)]; this.toWorld = opts.toWorld; this.onGesture = opts.onGesture || (() => {});
+    this.GAIN = 1.3; this.frames = 0;
+  }
+  update(dets, aspect, dt, now){
+    const slots = this.slots;
+    if (dets === undefined){ // no new video frame: keep state, decay velocity a little
+      for (const s of slots) if (s.active) s.vel.multiplyScalar(0.9);
+      return;
+    }
+    if (dets === null){ for (const s of slots) s.reset(); return; }
+    this.frames++;
+    // greedy match detections to active slots by palm distance
+    const centers = dets.map(palmCenter2D);
+    const used = new Set(); const assigned = new Array(slots.length).fill(-1);
+    for (const s of slots){ if (!s.active) continue; let best = -1, bd = 0.25;
+      for (let j = 0; j < dets.length; j++){ if (used.has(j)) continue; const dd = Math.hypot(centers[j][0] - s.nx, centers[j][1] - s.ny); if (dd < bd){ bd = dd; best = j; } }
+      if (best >= 0){ assigned[s.i] = best; used.add(best); } }
+    for (let j = 0; j < dets.length; j++){ if (used.has(j)) continue; const s = slots.find((q) => !q.active && assigned[q.i] < 0) || slots.find((q) => assigned[q.i] < 0); if (!s) break; assigned[s.i] = j; used.add(j); if (!s.active){ s.reset(); } }
+    for (const s of slots){
+      const j = assigned[s.i];
+      if (j < 0){ if (s.active){ s.missing++; if (s.missing > 8) s.reset(); else s.vel.multiplyScalar(0.8); } continue; }
+      const lm = dets[j]; s.missing = 0;
+      if (!s.active || !s.lm){ s.active = true; s.lm = lm.map((p) => ({ x: p.x, y: p.y, z: p.z || 0 })); s.prevCenter.set(0, 0, 0); s.vel.set(0, 0, 0); s.gestureSince = now; }
+      else { const k = 0.55; for (let i = 0; i < 21; i++){ const q = s.lm[i], p = lm[i]; q.x += (p.x - q.x) * k; q.y += (p.y - q.y) * k; q.z += ((p.z || 0) - q.z) * k; } }
+      // gesture with debounce
+      const g = classifyGesture(s.lm, aspect, s.gesture);
+      if (g === s.cand) s.candCount++; else { s.cand = g; s.candCount = 1; }
+      if (s.candCount >= 3 && s.gesture !== s.cand){ s.gesture = s.cand; s.gestureSince = now; s.lastFire = 0; this.onGesture(s, s.gesture, now); }
+      // depth from apparent palm size (isotropic units)
+      const pl = Math.hypot((s.lm[0].x - s.lm[9].x) * aspect, s.lm[0].y - s.lm[9].y);
+      s.palm += (pl - s.palm) * 0.2;
+      const z = Math.max(-3.2, Math.min(3.2, (s.palm - 0.19) * 20));
+      s.depth += (z - s.depth) * 0.25;
+      const [cx, cy] = palmCenter2D(s.lm); s.nx = cx; s.ny = cy;
+      const first = s.prevCenter.lengthSq() === 0;
+      this.toWorld(cx, cy, s.depth, s.center);
+      if (!first && dt > 0){ const vx = (s.center.x - s.prevCenter.x) / dt, vy = (s.center.y - s.prevCenter.y) / dt, vz = (s.center.z - s.prevCenter.z) / dt;
+        s.vel.x += (vx - s.vel.x) * 0.45; s.vel.y += (vy - s.vel.y) * 0.45; s.vel.z += (vz - s.vel.z) * 0.45; const L = s.vel.length(); if (L > 28) s.vel.multiplyScalar(28 / L); }
+      s.prevCenter.copy(s.center);
+      for (let i = 0; i < 21; i++){ const p = s.lm[i]; this.toWorld(p.x, p.y, s.depth - p.z * aspect * 7.0, s.world[i]); }
+    }
+  }
+  get active(){ return this.slots.filter((s) => s.active); }
+}
+// ───────────────────────── app ─────────────────────────
+const $ = (s) => document.querySelector(s);
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const lerp = (a, b, t) => a + (b - a) * t;
+const isMobile = matchMedia('(pointer:coarse)').matches && Math.min(innerWidth, innerHeight) < 820;
+const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const SIM_SIZE = isMobile ? 256 : 512;
+const CAM_DIST = 10, FOV = 50;
+
+const renderer = new THREE.WebGLRenderer({ antialias: false, alpha: false, powerPreference: 'high-performance', stencil: false });
+renderer.setClearColor(0x05060e, 1);
+renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 1.5));
+renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
+$('#stage').appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(FOV, innerWidth / innerHeight, 0.1, 300);
+camera.position.set(0, 0, CAM_DIST);
+
+const sim = new ParticleSim(renderer, SIM_SIZE);
+const points = makeParticlePoints(sim); scene.add(points);
+const sparks = new Sparks(isMobile ? 1200 : 2600); scene.add(sparks.points);
+const stars = makeStarfield(isMobile ? 1200 : 2200); scene.add(stars);
+const backdrop = makeBackdrop(); scene.add(backdrop);
+
+// hand visuals: bones, joints, force glows
+const glowTex = makeGlowTexture();
+const handGroup = new THREE.Group(); scene.add(handGroup);
+const boneGeo = new THREE.BufferGeometry(); boneGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(2 * HAND_CONNECTIONS.length * 2 * 3), 3)); boneGeo.setDrawRange(0, 0);
+const boneMat = new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.5, blending: THREE.AdditiveBlending, depthTest: false, depthWrite: false });
+const bones = new THREE.LineSegments(boneGeo, boneMat); bones.frustumCulled = false; handGroup.add(bones);
+const jointGeo = new THREE.BufferGeometry(); jointGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(42 * 3), 3)); jointGeo.setDrawRange(0, 0);
+const jointMat = new THREE.PointsMaterial({ size: 0.16, map: glowTex, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthTest: false, depthWrite: false, color: 0xffffff, sizeAttenuation: true });
+const joints = new THREE.Points(jointGeo, jointMat); joints.frustumCulled = false; handGroup.add(joints);
+const glows = [0, 1].map(() => { const m = new THREE.SpriteMaterial({ map: glowTex, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthTest: false, depthWrite: false, color: 0xffffff }); const s = new THREE.Sprite(m); s.scale.set(3, 3, 1); handGroup.add(s); return s; });
+
+// post
+const composer = new EffectComposer(renderer);
+composer.addPass(new RenderPass(scene, camera));
+const afterimage = new AfterimagePass(reducedMotion ? 0.5 : 0.8); composer.addPass(afterimage);
+const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.95, 0.6, 0.22); composer.addPass(bloom);
+composer.addPass(new OutputPass());
+
+function resize(){
+  const w = Math.max(innerWidth, 320), h = Math.max(innerHeight, 240); // hidden/zero-size viewports still get a real framebuffer
+  renderer.setSize(w, h); composer.setSize(w, h); bloom.setSize(w / 2, h / 2);
+  camera.aspect = w / h; camera.updateProjectionMatrix(); backdrop.material.uniforms.uAspect.value = w / h;
+  const pr = renderer.getPixelRatio();
+  points.material.uniforms.uPR.value = pr; sparks.mat.uniforms.uPR.value = pr; stars.material.uniforms.uPR.value = pr;
+}
+addEventListener('resize', resize); resize();
+
+// ── state ──
+const state = {
+  mode: 'intro', shape: -1, palette: 0, yaw: 0, pitch: 0, yawUser: 0, pitchUser: 0, rotVel: { x: 0, y: 0 }, scale: 1, targetScale: 1,
+  time: 0, fps: 60, novaT: 0, grabbing: false, lastNow: performance.now(), shapeTurb: 1, shapeSpring: 1, handsSeen: 0, lowFpsT: 0,
+  colA: new THREE.Color(PALETTES[0].a), colB: new THREE.Color(PALETTES[0].b), colC: new THREE.Color(PALETTES[0].c),
+  tgtA: new THREE.Color(PALETTES[0].a), tgtB: new THREE.Color(PALETTES[0].b), tgtC: new THREE.Color(PALETTES[0].c),
+};
+const BASE = { spring: 6.0, turb: 1.0, noiseFreq: 0.6, damp: 0.92 };
+const m4a = new THREE.Matrix4(), m4b = new THREE.Matrix4();
+const legend = {}; for (const el of document.querySelectorAll('#legend .chip')) legend[el.dataset.g] = el;
+let legendOn = new Set();
+
+// world mapping for hand coordinates (normalized video → view plane at depth z)
+function toWorld(nx, ny, z, out){
+  const dist = CAM_DIST - z; const halfH = Math.tan(FOV * Math.PI / 360) * dist; const halfW = halfH * camera.aspect;
+  out.set((0.5 - nx) * 2 * halfW * hands.GAIN, (0.5 - ny) * 2 * halfH * hands.GAIN, z); return out;
+}
+
+// ── shapes & palettes ──
+const shapeCache = new Map();
+function getShape(i){ if (!shapeCache.has(i)) shapeCache.set(i, Promise.resolve(SHAPES[i].make(sim.count))); return shapeCache.get(i); }
+let shapeToken = 0;
+async function setShape(i, { quiet = false } = {}){
+  i = ((i % SHAPES.length) + SHAPES.length) % SHAPES.length; const tok = ++shapeToken;
+  const arr = await getShape(i); if (tok !== shapeToken) return;
+  if (state.shape < 0) sim.seed(arr); else sim.morphTo(arr);
+  state.shape = i; state.shapeTurb = SHAPES[i].turb; state.shapeSpring = SHAPES[i].spring;
+  if (!quiet) toast(SHAPES[i].name, SHAPES[i].sub);
+  setTimeout(() => getShape((i + 1) % SHAPES.length), 400); // precompute the next one
+}
+function nextShape(){ setShape(state.shape + 1); fireChip('victory'); }
+function setPalette(i, { quiet = false } = {}){
+  i = ((i % PALETTES.length) + PALETTES.length) % PALETTES.length; state.palette = i; const p = PALETTES[i];
+  state.tgtA.set(p.a); state.tgtB.set(p.b); state.tgtC.set(p.c);
+  if (!quiet) toast(p.name, 'palette');
+}
+function nextPalette(){ setPalette(state.palette + 1); fireChip('thumbs'); }
+function triggerNova(){ sim.velMat.uniforms.uImpulse.value = 11; state.novaT = 1.0; fireChip('nova'); toast('Supernova', 'everything, everywhere'); }
+
+// ── toast / legend ──
+let toastTimer = 0;
+function toast(big, sub = ''){ $('#toastBig').textContent = big; $('#toastSub').textContent = sub; const t = $('#toast'); t.classList.add('show'); clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('show'), 1500); }
+function fireChip(g){ const el = legend[g]; if (!el) return; el.classList.remove('fire'); void el.offsetWidth; el.classList.add('fire'); }
+function setStatus(text, cls = ''){ $('#statusText').textContent = text; const s = $('#status'); s.className = 'status ' + cls; }
+
+// ── hands ──
+const video = $('#cam');
+const tracker = new HandTracker(video);
+const combo = { zoomOn: false, zoomStartDist: 1, zoomStartScale: 1, novaArmed: false, novaLast: -1e9 };
+const hands = new HandManager({ toWorld, onGesture(slot, g, now){ /* one-shots fire in applyHands with repeat */ } });
+const camCtx = $('#camOverlay').getContext('2d');
+const COOL = new THREE.Color('#6ea8ff'), WARM = new THREE.Color('#ffb454'), WHITE = new THREE.Color('#ffffff');
+const tmpV = new THREE.Vector3();
+
+function applyHands(dt, now){
+  const u = sim.velMat.uniforms; legendOn = new Set(); state.grabbing = false;
+  for (let i = 0; i < 2; i++){ u.uHandParams.value[i].set(0, 0, 0, 0); glows[i].material.opacity *= 0.85; }
+  const active = hands.active;
+  const both = active.length === 2;
+  const bothOpen = both && active.every((s) => s.gesture === 'open');
+  const bothFist = both && active.every((s) => s.gesture === 'fist');
+  if (bothOpen){
+    const dist = active[0].center.distanceTo(active[1].center);
+    if (!combo.zoomOn){ combo.zoomOn = true; combo.zoomStartDist = Math.max(dist, 0.5); combo.zoomStartScale = state.targetScale; }
+    state.targetScale = clamp(combo.zoomStartScale * dist / combo.zoomStartDist, 0.45, 2.4); legendOn.add('zoom');
+  } else combo.zoomOn = false;
+  if (bothFist){ if (!combo.novaArmed && now - combo.novaLast > 3500){ combo.novaArmed = true; combo.novaLast = now; triggerNova(); } legendOn.add('nova'); }
+  else combo.novaArmed = false;
+  for (const s of active){
+    const i = s.i, g = s.gesture, P = u.uHandParams.value[i], HP = u.uHandPos.value[i], HV = u.uHandVel.value[i], glow = glows[i];
+    HV.copy(s.vel);
+    const speed = s.vel.length();
+    if (g === 'open'){ HP.copy(s.center); P.set(1, 1.55, bothOpen ? 9 : 30, 1); legendOn.add('open'); glow.position.copy(s.center); glow.material.color.copy(COOL); glow.material.opacity = 0.22; glow.scale.setScalar(3.4 + speed * 0.04); }
+    else if (g === 'fist'){ HP.copy(s.center); P.set(2, 1.4, 16, 1); legendOn.add('fist'); glow.position.copy(s.center); glow.material.color.copy(WARM); glow.material.opacity = 0.26; glow.scale.setScalar(2.4); }
+    else if (g === 'point'){ HP.copy(s.world[8]); P.set(3, 0.7, 60, 1); legendOn.add('point'); glow.position.copy(s.world[8]); glow.material.color.copy(state.colC); glow.material.opacity = 0.5; glow.scale.setScalar(1.3); sparks.emit(HP.x, HP.y, HP.z, s.vel.x, s.vel.y, s.vel.z, 4, 1.0); }
+    else if (g === 'pinch'){
+      tmpV.copy(s.world[4]).add(s.world[8]).multiplyScalar(0.5); HP.copy(tmpV); P.set(3, 0.5, 42, 1); legendOn.add('pinch'); state.grabbing = true;
+      glow.position.copy(tmpV); glow.material.color.copy(WHITE); glow.material.opacity = 0.6; glow.scale.setScalar(1.1);
+      if (s.pinchPrev && dt > 0){ const dx = tmpV.x - s.pinchPrev.x, dy = tmpV.y - s.pinchPrev.y;
+        state.rotVel.y = lerp(state.rotVel.y, (dx / dt) * 0.32, 0.35); state.rotVel.x = lerp(state.rotVel.x, (-dy / dt) * 0.32, 0.35); }
+      s.pinchPrev = s.pinchPrev ? s.pinchPrev.copy(tmpV) : tmpV.clone();
+    }
+    if (g !== 'pinch') s.pinchPrev = null;
+    if (g === 'victory' || g === 'thumbs'){
+      legendOn.add(g);
+      const held = now - s.gestureSince;
+      if (s.lastFire === 0 && held > 120){ s.lastFire = now; g === 'victory' ? nextShape() : nextPalette(); }
+      else if (s.lastFire > 0 && now - s.lastFire > 1500){ s.lastFire = now; g === 'victory' ? nextShape() : nextPalette(); }
+    }
+    // fingertip sparks scale with speed
+    if (speed > 4 && g !== 'point'){ const n = Math.min(3, Math.floor(speed / 6)); for (const t of FINGERTIPS){ const w = s.world[t]; sparks.emit(w.x, w.y, w.z, s.vel.x, s.vel.y, s.vel.z, n, 0.8); } }
+  }
+  // skeleton buffers
+  const bp = boneGeo.attributes.position.array, jp = jointGeo.attributes.position.array; let bi = 0, ji = 0;
+  if (state.mode === 'camera'){
+    for (const s of active){
+      for (const [a, b] of HAND_CONNECTIONS){ const A = s.world[a], B = s.world[b]; bp[bi++] = A.x; bp[bi++] = A.y; bp[bi++] = A.z; bp[bi++] = B.x; bp[bi++] = B.y; bp[bi++] = B.z; }
+      for (let k = 0; k < 21; k++){ const W = s.world[k]; jp[ji++] = W.x; jp[ji++] = W.y; jp[ji++] = W.z; }
+    }
+  }
+  boneGeo.setDrawRange(0, bi / 3); boneGeo.attributes.position.needsUpdate = true;
+  jointGeo.setDrawRange(0, ji / 3); jointGeo.attributes.position.needsUpdate = true;
+  boneMat.color.copy(state.colC).multiplyScalar(0.9); jointMat.color.copy(state.colC);
+}
+
+function drawCamOverlay(){
+  const cv = camCtx.canvas, W = cv.width, H = cv.height; camCtx.clearRect(0, 0, W, H);
+  for (const s of hands.active){
+    const col = s.gesture === 'open' ? '#6ea8ff' : s.gesture === 'fist' ? '#ffb454' : s.gesture === 'none' ? 'rgba(236,234,246,.5)' : '#ffffff';
+    camCtx.strokeStyle = col; camCtx.lineWidth = 2; camCtx.lineCap = 'round'; camCtx.beginPath();
+    for (const [a, b] of HAND_CONNECTIONS){ camCtx.moveTo(s.lm[a].x * W, s.lm[a].y * H); camCtx.lineTo(s.lm[b].x * W, s.lm[b].y * H); }
+    camCtx.stroke(); camCtx.fillStyle = col;
+    for (let k = 0; k < 21; k++){ camCtx.beginPath(); camCtx.arc(s.lm[k].x * W, s.lm[k].y * H, FINGERTIPS.includes(k) ? 3.5 : 2.2, 0, 6.2832); camCtx.fill(); }
+  }
+  const n = hands.active.length;
+  $('#camTag').textContent = n ? `${n} hand${n > 1 ? 's' : ''} · ${hands.active.map((s) => s.gesture).join(' + ')}` : 'show your hands';
+}
+
+// ── mouse / touch fallback ──
+const pointer = { x: 0.5, y: 0.5, down: false, right: false, lastMove: 0, has: false, touch: false, prev: null, lastTap: 0 };
+function pointerToSlot(dt, now){
+  const s = hands.slots[0];
+  if (state.mode !== 'mouse'){ return; }
+  if (!pointer.has){ s.reset(); return; }
+  if (!s.active){ s.reset(); s.active = true; s.lm = null; s.prevCenter.set(0, 0, 0); }
+  toWorld(pointer.x, pointer.y, 0, s.center); s.nx = pointer.x; s.ny = pointer.y;
+  if (s.prevCenter.lengthSq() > 0 && dt > 0){ tmpV.copy(s.center).sub(s.prevCenter).divideScalar(dt); s.vel.lerp(tmpV, 0.4); const L = s.vel.length(); if (L > 28) s.vel.multiplyScalar(28 / L); }
+  s.prevCenter.copy(s.center);
+  for (let k = 0; k < 21; k++) s.world[k].copy(s.center);
+  const idle = now - pointer.lastMove > 1200 && !pointer.down;
+  const g = pointer.down ? (pointer.right ? 'pinch' : 'fist') : idle ? 'none' : 'open';
+  if (g !== s.gesture){ s.gesture = g; s.gestureSince = now; s.lastFire = 0; }
+  hands.slots[1].reset();
+}
+const stage = $('#stage');
+addEventListener('pointermove', (e) => { pointer.x = e.clientX / innerWidth; pointer.y = e.clientY / innerHeight; pointer.lastMove = performance.now(); pointer.has = true; });
+stage.addEventListener('pointerdown', (e) => { pointer.down = true; pointer.right = e.button === 2 || e.shiftKey; pointer.has = true; pointer.lastMove = performance.now();
+  if (e.pointerType === 'touch'){ const t = performance.now(); if (t - pointer.lastTap < 320) nextShape(); pointer.lastTap = t; } });
+addEventListener('pointerup', () => { pointer.down = false; pointer.right = false; });
+addEventListener('pointercancel', () => { pointer.down = false; });
+stage.addEventListener('contextmenu', (e) => e.preventDefault());
+addEventListener('pointerleave', () => { pointer.has = false; });
+document.addEventListener('mouseleave', () => { pointer.has = false; });
+
+// ── UI wiring ──
+$('#btnShape').addEventListener('click', () => nextShape());
+$('#btnColor').addEventListener('click', () => nextPalette());
+$('#btnNova').addEventListener('click', () => triggerNova());
+$('#btnFull').addEventListener('click', () => { if (document.fullscreenElement) document.exitFullscreen?.(); else document.documentElement.requestFullscreen?.().catch(() => {}); });
+$('#btnHide').addEventListener('click', () => document.body.classList.toggle('ui-hidden'));
+$('#camBox').addEventListener('click', () => $('#camBox').classList.toggle('min'));
+$('#btnCam').addEventListener('click', () => { if (state.mode === 'camera') stopCamera(); else startCamera(); });
+addEventListener('keydown', (e) => {
+  if (e.target && /INPUT|TEXTAREA|BUTTON/.test(e.target.tagName) && e.key !== 'Escape') { if (e.key !== ' ') return; }
+  switch (e.key){
+    case ' ': e.preventDefault(); nextShape(); break;
+    case 'c': case 'C': nextPalette(); break;
+    case 'b': case 'B': triggerNova(); break;
+    case 'f': case 'F': $('#btnFull').click(); break;
+    case 'h': case 'H': document.body.classList.toggle('ui-hidden'); break;
+    case 'Escape': document.body.classList.remove('ui-hidden'); break;
+    case 'ArrowRight': nextShape(); break;
+    case 'ArrowLeft': setShape(state.shape - 1); break;
+  }
+});
+
+const intro = $('#intro'), note = $('#introNote'), startCamBtn = $('#startCam');
+function leaveIntro(){ intro.classList.add('gone'); }
+async function startCamera(){
+  startCamBtn.disabled = true; startCamBtn.textContent = 'Starting camera…'; note.classList.remove('err');
+  setStatus('loading hand model', '');
+  const ok = await tracker.load();
+  if (!ok){
+    note.textContent = 'The hand-tracking model could not load here (network or a locked-down frame). Switching to mouse control; open the local version for camera control.';
+    note.classList.add('err'); startCamBtn.textContent = 'Start with camera'; startCamBtn.disabled = false; setTimeout(startMouse, 1800); return;
+  }
+  try {
+    await tracker.startCamera();
+    state.mode = 'camera'; $('#camBox').hidden = false; $('#btnCam').textContent = 'Camera off';
+    for (const s of hands.slots) s.reset();
+    setStatus('camera on · show your hands', 'live'); leaveIntro();
+  } catch (e) {
+    const msg = (e && e.name === 'NotAllowedError') ? 'Camera permission was denied.' : (e && e.name === 'NotFoundError') ? 'No camera was found.' : 'The camera could not start here.';
+    note.textContent = msg + ' Switching to mouse control. Hand control needs the local version opened in Chrome, Safari or Edge.'; note.classList.add('err');
+    startCamBtn.textContent = 'Start with camera'; startCamBtn.disabled = false; setTimeout(startMouse, 1800);
+  }
+}
+function stopCamera(){ tracker.stopCamera(); $('#camBox').hidden = true; $('#btnCam').textContent = 'Camera'; for (const s of hands.slots) s.reset(); startMouse(); }
+function startMouse(){ state.mode = 'mouse'; for (const s of hands.slots) s.reset(); setStatus('mouse mode · move, hold, right-drag', ''); leaveIntro(); }
+startCamBtn.addEventListener('click', startCamera);
+$('#startMouse').addEventListener('click', startMouse);
+if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) tracker.load(); // warm the model while the intro is up
+else { startCamBtn.disabled = true; note.textContent = 'This browser has no camera API. Mouse control only.'; }
+
+// ── frame ──
+let statusTick = 0;
+function frame(now, forcedDt){
+  let dt = forcedDt != null ? forcedDt : (now - state.lastNow) / 1000; state.lastNow = now;
+  dt = clamp(dt, 1 / 240, 1 / 24); state.time += dt;
+  state.fps = lerp(state.fps, 1 / dt, 0.05);
+
+  // hands (gesture timers run on the simulation clock in ms)
+  const clock = state.time * 1000;
+  if (state.mode === 'camera'){ const dets = tracker.detect(now); hands.update(dets, tracker.aspect, dt, clock); if (dets && dets.length) state.handsSeen = clock; }
+  else pointerToSlot(dt, clock);
+  applyHands(dt, clock);
+
+  // rotation / scale
+  // the cloud sways gently and always drifts back to face the camera; a grab adds an offset with inertia
+  if (!state.grabbing){ const k = Math.pow(0.12, dt); state.rotVel.x *= k; state.rotVel.y *= k; const back = Math.pow(0.78, dt); state.yawUser *= back; state.pitchUser *= back; }
+  state.yawUser += state.rotVel.y * dt; state.pitchUser = clamp(state.pitchUser + state.rotVel.x * dt, -1.3, 1.3);
+  const sway = reducedMotion ? 0.08 : 0.3;
+  state.yaw = Math.sin(state.time * 0.21) * sway + state.yawUser; state.pitch = Math.sin(state.time * 0.17 + 1.3) * sway * 0.35 + state.pitchUser;
+  state.scale = lerp(state.scale, state.targetScale, 1 - Math.pow(0.02, dt));
+  m4a.makeRotationY(state.yaw).multiply(m4b.makeRotationX(state.pitch));
+  const u = sim.velMat.uniforms; u.uRot.value.setFromMatrix4(m4a); u.uScale.value = state.scale;
+
+  // morph + nova envelopes
+  sim.morph = Math.min(1, sim.morph + dt / 1.6);
+  let spring = BASE.spring * state.shapeSpring, turb = BASE.turb * state.shapeTurb;
+  if (state.novaT > 0){ const n = state.novaT; state.novaT -= dt; spring *= 0.12 + 0.88 * Math.max(0, 1 - n / 1.0) ** 3; turb *= 1 + n * 2.0; }
+  if (sim.morph < 1) spring *= 1.25;
+  u.uSpring.value = spring; u.uTurb.value = turb; u.uNoiseFreq.value = BASE.noiseFreq; u.uDampBase.value = BASE.damp;
+  bloom.strength = 0.95 + Math.max(0, state.novaT) * 0.4;
+
+  // colors
+  const ck = 1 - Math.pow(0.03, dt);
+  state.colA.lerp(state.tgtA, ck); state.colB.lerp(state.tgtB, ck); state.colC.lerp(state.tgtC, ck);
+  const pu = points.material.uniforms; pu.uColA.value.copy(state.colA); pu.uColB.value.copy(state.colB); pu.uColC.value.copy(state.colC); pu.uScale.value = state.scale; pu.uTime.value = state.time;
+  sparks.mat.uniforms.uColor.value.copy(state.colC); stars.material.uniforms.uTime.value = state.time;
+
+  // simulate + render
+  if (state.shape >= 0){ sim.step(dt, state.time); pu.uPos.value = sim.posTexture; points.visible = true; } else points.visible = false;
+  sparks.update(dt);
+  camera.position.x = Math.sin(state.time * 0.11) * 0.25; camera.position.y = Math.cos(state.time * 0.09) * 0.18; camera.lookAt(0, 0, 0);
+  composer.render();
+
+  // HUD
+  for (const g in legend) legend[g].classList.toggle('on', legendOn.has(g));
+  if (state.mode === 'camera' && (statusTick++ % 6 === 0)){ drawCamOverlay(); const n = hands.active.length;
+    setStatus(n ? `tracking ${n} hand${n > 1 ? 's' : ''} · ${Math.round(state.fps)} fps` : `camera on · show your hands · ${Math.round(state.fps)} fps`, n ? 'live' : ''); }
+  else if (state.mode === 'mouse' && (statusTick++ % 30 === 0)) setStatus(`mouse mode · move to push, hold to pull, right-drag to spin · ${Math.round(state.fps)} fps`, '');
+  // adaptive quality: drop pixel ratio when struggling
+  if (state.fps < 27){ state.lowFpsT += dt; if (state.lowFpsT > 2.5 && renderer.getPixelRatio() > 1){ renderer.setPixelRatio(1); resize(); state.lowFpsT = -10; } } else state.lowFpsT = Math.max(0, state.lowFpsT - dt);
+}
+let rafId = 0; let paused = false;
+function loop(now){ rafId = requestAnimationFrame(loop); if (!paused) frame(now); }
+setShape(0, { quiet: true }).then(() => { setPalette(0, { quiet: true }); getShape(1); });
+rafId = requestAnimationFrame(loop);
+renderer.domElement.addEventListener('webglcontextlost', (e) => { e.preventDefault(); setStatus('graphics context lost · reload the page', 'warn'); });
+
+// debug / scripting surface
+window.STARDUST = {
+  state, sim, hands, tracker, SHAPES, PALETTES, setShape, setPalette, nextShape, nextPalette, nova: triggerNova, startMouse, startCamera, classify: classifyGesture,
+  pause(v = true){ paused = v; }, step(dt = 1 / 60){ frame(performance.now(), dt); }, shot(q = 0.8){ return renderer.domElement.toDataURL('image/jpeg', q); },
+  fakeHands(h){ tracker.fake = h; if (h) { state.mode = 'camera'; leaveIntro(); } },
+};
+</script>
+</body>
+</html>

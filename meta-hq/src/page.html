@@ -1,0 +1,208 @@
+<title>Meta HQ, 1 Hacker Way</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,300..900&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: the model fills the screen; a title plate top-left, the place index top-right,
+   time and modes in a dock along the bottom, compass and scale bar like a site plan. */
+:root{
+  --bg:#c7d3de;
+  --panel:rgba(247,249,251,.84);
+  --panel-strong:rgba(248,250,252,.96);
+  --ink:#0f1a27;
+  --muted:#5a6879;
+  --line:rgba(15,26,39,.13);
+  --accent:#0b63e5;
+  --accent-soft:rgba(11,99,229,.12);
+  --on-accent:#ffffff;
+  --shadow:0 8px 28px rgba(15,26,39,.16);
+  --f-display:"Archivo","Helvetica Neue",Arial,sans-serif;
+  --f-body:"Archivo","Helvetica Neue",Arial,sans-serif;
+  --f-mono:"IBM Plex Mono",ui-monospace,"SFMono-Regular",Menlo,monospace;
+  --r:10px;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#090d14; --panel:rgba(12,18,27,.8); --panel-strong:rgba(13,19,29,.95); --ink:#e6ecf4; --muted:#93a2b5;
+    --line:rgba(230,236,244,.14); --accent:#5aa0ff; --accent-soft:rgba(90,160,255,.16); --on-accent:#051022;
+    --shadow:0 8px 28px rgba(0,0,0,.45); color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#090d14; --panel:rgba(12,18,27,.8); --panel-strong:rgba(13,19,29,.95); --ink:#e6ecf4; --muted:#93a2b5;
+  --line:rgba(230,236,244,.14); --accent:#5aa0ff; --accent-soft:rgba(90,160,255,.16); --on-accent:#051022;
+  --shadow:0 8px 28px rgba(0,0,0,.45); color-scheme:dark;
+}
+*,*::before,*::after{box-sizing:border-box}
+html,body{height:100%}
+body{background:var(--bg);color:var(--ink);font-family:var(--f-body);overflow:hidden;-webkit-font-smoothing:antialiased}
+#stage{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;outline:none}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--shadow);
+  -webkit-backdrop-filter:blur(14px) saturate(1.25);backdrop-filter:blur(14px) saturate(1.25)}
+button{font:inherit;color:inherit}
+button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+.plate{position:fixed;top:calc(env(safe-area-inset-top,0px) + 16px);left:16px;padding:13px 16px 12px;max-width:330px;z-index:5}
+.eyebrow{margin:0 0 7px;font:500 10.5px/1.2 var(--f-mono);letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
+.plate h1{margin:0;font-family:var(--f-display);font-stretch:125%;font-weight:800;font-size:clamp(24px,2.5vw,33px);line-height:1;letter-spacing:-.01em;text-wrap:balance}
+.addr{margin:7px 0 0;font-size:13.5px;line-height:1.35}
+.coords{margin:8px 0 0;font:400 11px/1.3 var(--f-mono);color:var(--muted);font-variant-numeric:tabular-nums}
+
+.index{position:fixed;top:calc(env(safe-area-inset-top,0px) + 16px);right:16px;width:244px;z-index:5;display:flex;flex-direction:column;max-height:calc(100% - 200px)}
+.index-head{display:flex;align-items:center;justify-content:space-between;padding:11px 14px 6px}
+.index-head h2{margin:0;font:500 10.5px/1 var(--f-mono);letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
+.index-toggle{display:none;border:0;background:transparent;padding:8px 12px;font:600 13px var(--f-body);cursor:pointer;border-radius:8px}
+.index ul{list-style:none;margin:0;padding:2px 6px 8px;overflow:auto;min-height:0}
+.index li button{display:grid;grid-template-columns:62px 1fr;gap:6px;align-items:baseline;width:100%;text-align:left;padding:7px 8px;border:0;background:transparent;border-radius:7px;font-size:13.5px;line-height:1.25;cursor:pointer}
+.index li button .code{font:500 11px/1.25 var(--f-mono);color:var(--muted)}
+.index li button:hover{background:var(--accent-soft)}
+.index li button[aria-current="true"]{background:var(--accent);color:var(--on-accent)}
+.index li button[aria-current="true"] .code{color:inherit;opacity:.82}
+
+.card{position:fixed;left:16px;bottom:calc(env(safe-area-inset-bottom,0px) + 88px);width:min(372px,calc(100% - 32px));padding:15px 18px 16px;z-index:6;background:var(--panel-strong)}
+.card .code{font:500 11px/1 var(--f-mono);letter-spacing:.06em;color:var(--accent)}
+.card h2{margin:6px 0 3px;font-family:var(--f-display);font-stretch:112%;font-weight:750;font-size:21px;line-height:1.1;text-wrap:balance;padding-right:28px}
+.card .meta{margin:0;font:400 11.5px/1.4 var(--f-mono);color:var(--muted);font-variant-numeric:tabular-nums}
+.card .text{margin:10px 0 0;font-size:14px;line-height:1.52;max-width:62ch}
+.card .close{position:absolute;top:10px;right:10px;width:30px;height:30px;border:0;border-radius:8px;background:transparent;cursor:pointer;font-size:18px;line-height:1;color:var(--muted)}
+.card .close:hover{background:var(--accent-soft);color:var(--ink)}
+
+.dock{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom,0px) + 16px);display:flex;align-items:center;gap:14px;padding:8px 10px;z-index:6;max-width:calc(100% - 32px)}
+.modes{display:flex;gap:6px}
+.btn{border:1px solid var(--line);background:transparent;padding:8px 13px;border-radius:8px;font-size:13.5px;font-weight:600;cursor:pointer;white-space:nowrap}
+.btn:hover{background:var(--accent-soft)}
+.btn[aria-pressed="true"]{background:var(--accent);color:var(--on-accent);border-color:transparent}
+.time{display:flex;align-items:center;gap:10px;min-width:0}
+.time .play{width:34px;height:34px;padding:0;display:grid;place-items:center;border-radius:50%}
+.time input{width:min(240px,34vw);accent-color:var(--accent);cursor:pointer}
+.time .readout{display:flex;flex-direction:column;gap:2px;min-width:74px}
+.time output{font:500 15px/1 var(--f-mono);font-variant-numeric:tabular-nums}
+.time .sun{font:400 10.5px/1 var(--f-mono);color:var(--muted);white-space:nowrap}
+
+.mapkit{position:fixed;right:16px;bottom:calc(env(safe-area-inset-bottom,0px) + 18px);display:flex;align-items:flex-end;gap:12px;z-index:5;pointer-events:none}
+.compass{pointer-events:auto;width:46px;height:46px;border-radius:50%;padding:0;cursor:pointer;display:grid;place-items:center}
+.compass svg{width:34px;height:34px;display:block}
+.compass .needle{transform-origin:50% 50%}
+.scale{padding:6px 10px 7px;display:flex;flex-direction:column;gap:4px;align-items:flex-start}
+.scale i{display:block;height:6px;border:1.5px solid var(--ink);border-top:0;width:100px}
+.scale span{font:500 10.5px/1 var(--f-mono);font-variant-numeric:tabular-nums}
+
+#pins{position:fixed;inset:0;pointer-events:none;z-index:3;overflow:hidden}
+#pins.off{display:none}
+.pin{position:absolute;left:0;top:0;padding:0;border:0;background:none;display:flex;flex-direction:column;align-items:center;pointer-events:auto;cursor:pointer;will-change:transform}
+.pin .tag{font:500 10.5px/1 var(--f-mono);letter-spacing:.03em;padding:5px 7px;border-radius:6px;background:var(--panel-strong);border:1px solid var(--line);box-shadow:0 2px 10px rgba(0,0,0,.18);white-space:nowrap}
+.pin .stem{width:1.5px;height:16px;background:var(--ink);opacity:.55}
+.pin .dot{width:7px;height:7px;border-radius:50%;background:var(--accent);box-shadow:0 0 0 2px var(--panel-strong)}
+.pin:hover .tag{border-color:var(--accent)}
+.pin.on .tag{background:var(--accent);color:var(--on-accent);border-color:transparent}
+
+.caption{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom,0px) + 92px);width:min(560px,calc(100% - 32px));padding:14px 18px;z-index:6;text-align:left;background:var(--panel-strong)}
+.caption .code{font:500 11px/1 var(--f-mono);color:var(--accent);letter-spacing:.06em}
+.caption h3{margin:6px 0 4px;font-family:var(--f-display);font-stretch:112%;font-weight:750;font-size:20px;line-height:1.1}
+.caption p{margin:0;font-size:14px;line-height:1.5}
+
+.walkbar{position:fixed;left:50%;transform:translateX(-50%);top:calc(env(safe-area-inset-top,0px) + 16px);display:flex;align-items:center;gap:14px;padding:8px 8px 8px 14px;z-index:7}
+.walkbar b{font-family:var(--f-display);font-stretch:112%;font-size:14px}
+.walkbar span{font:400 11px var(--f-mono);color:var(--muted)}
+
+.loader{position:fixed;inset:0;z-index:20;display:grid;place-items:center;background:var(--bg);transition:opacity .7s ease}
+.loader.done{opacity:0;pointer-events:none}
+.ld{width:min(320px,calc(100% - 32px));display:flex;flex-direction:column;gap:12px}
+.ld-title{font-family:var(--f-display);font-stretch:125%;font-weight:800;font-size:28px}
+.ld-bar{height:3px;background:var(--line);border-radius:3px;overflow:hidden}
+.ld-bar i{display:block;height:100%;width:0;background:var(--accent);transition:width .25s ease}
+.ld-step{font:400 12px var(--f-mono);color:var(--muted)}
+.note{position:fixed;left:16px;bottom:calc(env(safe-area-inset-bottom,0px) + 22px);font:400 10.5px/1.3 var(--f-mono);color:var(--muted);z-index:4;max-width:220px;text-shadow:0 1px 0 var(--bg)}
+
+@media (max-width:1100px){ .note{display:none} }
+@media (max-width:760px){
+  .plate{padding:10px 12px;max-width:calc(100% - 150px)}
+  .plate h1{font-size:22px}
+  .addr{font-size:12px;margin-top:5px}
+  .coords,.eyebrow{display:none}
+  .index{width:auto;max-width:calc(100% - 32px);max-height:calc(100% - 230px)}
+  .index-head{padding:0}
+  .index-head h2{display:none}
+  .index-toggle{display:block}
+  .index ul{display:none;width:min(290px,calc(100vw - 32px))}
+  .index.open ul{display:block}
+  .dock{left:16px;right:16px;transform:none;flex-wrap:wrap;justify-content:center;gap:8px 10px;padding:8px}
+  .time input{width:min(200px,44vw)}
+  .card,.caption{bottom:calc(env(safe-area-inset-bottom,0px) + 132px);left:16px;right:16px;width:auto}
+  .card .text{font-size:13.5px}
+  .caption{left:16px;right:16px;width:auto;transform:none}
+  .mapkit{top:calc(env(safe-area-inset-top,0px) + 70px);bottom:auto;flex-direction:column;align-items:flex-end}
+  .scale{display:none}
+  .btn{padding:7px 10px;font-size:13px}
+}
+@media (prefers-reduced-motion:reduce){ .loader,.ld-bar i{transition:none} }
+</style>
+
+<canvas id="stage" tabindex="0" aria-label="3D model of Meta's Menlo Park headquarters. Drag to orbit, scroll or pinch to zoom, right-drag or two-finger drag to pan."></canvas>
+<div id="pins"></div>
+
+<header class="plate panel">
+  <p class="eyebrow">Unofficial architectural model</p>
+  <h1>Meta HQ</h1>
+  <p class="addr">1 Hacker Way, Menlo Park, California</p>
+  <p class="coords">37.4848° N · 122.1484° W · Oct 16</p>
+</header>
+
+<nav class="index panel" id="index" aria-label="Places on the campus">
+  <div class="index-head"><h2>Places</h2><button class="index-toggle" id="indexToggle" type="button" aria-expanded="false" aria-controls="placeList">Places</button></div>
+  <ul id="placeList"></ul>
+</nav>
+
+<section class="card panel" id="card" hidden aria-live="polite">
+  <div class="code" id="cardCode"></div>
+  <h2 id="cardName"></h2>
+  <p class="meta" id="cardMeta"></p>
+  <p class="text" id="cardText"></p>
+  <button class="close" id="cardClose" type="button" aria-label="Close">×</button>
+</section>
+
+<section class="caption panel" id="caption" hidden aria-live="polite">
+  <div class="code" id="capCode"></div>
+  <h3 id="capName"></h3>
+  <p id="capText"></p>
+</section>
+
+<div class="walkbar panel" id="walkbar" hidden>
+  <b>Roof walk, MPK 20</b><span>Drag to look around</span>
+  <button class="btn" id="walkExit" type="button">Exit</button>
+</div>
+
+<div class="dock panel" role="toolbar" aria-label="View controls">
+  <div class="modes">
+    <button class="btn" id="btnTour" type="button" aria-pressed="false">Tour</button>
+    <button class="btn" id="btnWalk" type="button" aria-pressed="false">Roof walk</button>
+    <button class="btn" id="btnLabels" type="button" aria-pressed="true">Labels</button>
+  </div>
+  <div class="time">
+    <button class="btn play" id="btnPlay" type="button" aria-pressed="false" aria-label="Play the day">
+      <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path id="playIcon" d="M2 1l9 5-9 5z" fill="currentColor"/></svg>
+    </button>
+    <label for="hour" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">Time of day</label>
+    <input type="range" id="hour" min="0" max="24" step="0.05" value="16.5">
+    <div class="readout"><output id="hourOut" for="hour">16:30</output><span class="sun" id="sunOut">PDT · sun 22°</span></div>
+  </div>
+</div>
+
+<div class="mapkit">
+  <button class="compass panel" id="compass" type="button" aria-label="Turn to face north">
+    <svg viewBox="0 0 34 34" aria-hidden="true"><g class="needle" id="needle">
+      <path d="M17 3l5 14h-10z" fill="var(--accent)"/><path d="M17 31l-5-14h10z" fill="var(--muted)" opacity=".55"/>
+      <text x="17" y="13.4" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="6.5" font-weight="500" fill="var(--on-accent)">N</text></g></svg>
+  </button>
+  <div class="scale panel"><i id="scaleBar"></i><span id="scaleTxt">100 m</span></div>
+</div>
+
+<p class="note">Layout simplified from public descriptions. Not affiliated with Meta.</p>
+
+<div class="loader" id="loader">
+  <div class="ld">
+    <div class="ld-title">Meta HQ</div>
+    <div class="ld-bar"><i id="ldBar"></i></div>
+    <div class="ld-step" id="ldStep">Surveying the site</div>
+  </div>
+</div>

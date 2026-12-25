@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>DIMENSIONAL COLLAPSE // 维度坍缩</title>
+<meta name="claude:search" content="Dimensional Collapse is an interactive WebGL art piece. A flat hand-inked Japanese line drawing of a rainy street crossing unfolds into a deep neon cyberpunk night scene through a dolly zoom. Scroll to move between the paper drawing and the 3D city, walk the figure with the umbrella through the district with WASD, drag to look around, press V to change the view, and press and hold to freeze time. He has five moves: Fold Step, Sever (which slices the buildings it crosses), Upfall, Flatland and Zero (which restores them). Sound is synthesized live.">
+<style>
+html,body{margin:0;height:100%;background:#ece5d4;overflow:hidden;overscroll-behavior:none;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+canvas#gl{position:fixed;inset:0;width:100%;height:100%;display:block;cursor:crosshair;outline:none}
+.hud{position:fixed;z-index:2;font:500 10px/1.7 ui-monospace,"SF Mono",SFMono-Regular,Menlo,Consolas,monospace;letter-spacing:.22em;text-transform:uppercase;color:var(--hud,#16151a);text-shadow:0 0 3px var(--halo,#ece5d4),0 0 7px var(--halo,#ece5d4),0 0 14px var(--halo,#ece5d4);pointer-events:none;font-variant-numeric:tabular-nums;white-space:nowrap}
+.tl{top:26px;left:28px}.tr{top:26px;right:28px;text-align:right;transition:opacity 1.6s}
+.bl{bottom:26px;left:28px}.br{bottom:26px;right:28px;text-align:right}
+.ttl{font-size:11px;letter-spacing:.34em}
+.cjk{font-family:"Hiragino Mincho ProN","Songti SC","Yu Mincho","Noto Serif CJK SC",serif;font-size:15px;letter-spacing:.5em;margin-top:2px}
+.dim{opacity:.55}
+.row{display:flex;gap:1.4em;align-items:baseline}
+.row b{font-weight:500;display:inline-block;min-width:8.5em;opacity:.55}
+.scale{position:relative;width:216px;height:9px;margin:9px 0 8px;border-left:1px solid var(--hud,#16151a);border-right:1px solid var(--hud,#16151a)}
+.scale:before{content:"";position:absolute;left:0;right:0;top:4px;height:1px;background:var(--hud,#16151a);opacity:.4}
+.scale i{position:absolute;top:0;left:0;width:1px;height:9px;background:var(--hud,#16151a);box-shadow:0 0 0 .5px var(--hud,#16151a)}
+button#snd{all:unset;pointer-events:auto;cursor:pointer;font:inherit;letter-spacing:inherit;color:inherit;padding:8px 0 0 14px}
+button#snd span{display:inline-block;width:7px;height:7px;border:1px solid var(--hud,#16151a);border-radius:50%;margin-left:.8em;vertical-align:-1px;transition:background .3s}
+button#snd.on span{background:var(--hud,#16151a)}
+button#snd:focus-visible{outline:1px solid var(--hud,#16151a);outline-offset:4px}
+#bar{right:28px;bottom:66px;display:flex;gap:9px;pointer-events:auto}
+#bar button{all:unset;box-sizing:border-box;position:relative;width:38px;height:38px;border:1px solid var(--hud,#16151a);cursor:pointer;text-align:center;color:inherit;transition:transform .08s}
+#bar button b{display:block;position:relative;font:500 17px/36px "Hiragino Mincho ProN","Songti SC","Yu Mincho","Noto Serif CJK SC",serif;letter-spacing:0}
+#bar button u{position:absolute;left:50%;top:-16px;transform:translateX(-50%);font-size:8px;letter-spacing:.14em;text-decoration:none;opacity:.6}
+#bar button:before{content:"";position:absolute;left:0;right:0;bottom:0;height:calc(var(--cd,0)*100%);background:var(--hud,#16151a);opacity:.3}
+#bar button.on{background:var(--hud,#16151a)}#bar button.on b{color:var(--halo,#ece5d4);text-shadow:none}
+#bar button:active{transform:scale(.9)}
+#bar #view{margin-right:9px;border-style:dashed}
+#bar button:focus-visible{outline:1px solid var(--hud,#16151a);outline-offset:3px}
+#call{left:6.5vw;top:50%;transform:translateY(-50%);opacity:0;display:flex;gap:14px;align-items:flex-start}
+#call .k{writing-mode:vertical-rl;font:900 clamp(50px,13vh,136px)/1 "Hiragino Mincho ProN","Songti SC","Yu Mincho","Noto Serif CJK SC",serif;letter-spacing:.06em}
+#call .e{writing-mode:vertical-rl;font-size:10px;letter-spacing:.34em;border-left:1px solid var(--hud,#16151a);padding:4px 0 4px 10px}
+#call.go{animation:call 1.3s cubic-bezier(.2,.8,.2,1) both}
+@keyframes call{0%{opacity:0;clip-path:inset(0 0 100% 0);transform:translate(-16px,-50%)}11%{opacity:1;clip-path:inset(0 0 0 0);transform:translate(0,-50%)}72%{opacity:1;clip-path:inset(0 0 0 0);transform:translate(0,-50%)}100%{opacity:0;clip-path:inset(0 0 0 0);transform:translate(10px,-50%)}}
+#stick{position:fixed;z-index:3;left:22px;bottom:112px;width:104px;height:104px;border:1px solid var(--hud,#16151a);border-radius:50%;display:none;touch-action:none;opacity:.75}
+#stick i{position:absolute;left:50%;top:50%;width:40px;height:40px;margin:-20px;border-radius:50%;background:var(--hud,#16151a);opacity:.5}
+@media (pointer:coarse){#stick{display:block}#bar{flex-wrap:wrap;justify-content:flex-end;max-width:160px;gap:10px}#bar button{width:46px;height:46px}#bar button b{line-height:44px;font-size:20px}#bar button u{display:none}#bar #view{margin-right:0}}
+#err{position:fixed;inset:0;display:none;align-items:center;justify-content:center;font:13px/1.6 ui-monospace,Menlo,monospace;color:#16151a;padding:40px;text-align:center;z-index:5}
+@media (max-width:640px){.hud{font-size:9px;letter-spacing:.16em}.tl{top:16px;left:16px}.tr{top:16px;right:16px}.bl{bottom:16px;left:16px}.br{bottom:16px;right:16px}.scale{width:150px}.tr{display:none}#bar{right:16px;bottom:96px}#call{left:4vw}}
+</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/"}}</script>
+</head>
+<body>
+<canvas id="gl" tabindex="0" aria-label="Dimensional Collapse — scroll to unfold the drawing, WASD to walk, drag to look, hold to freeze time"></canvas>
+<div class="hud tl"><div class="ttl">Dimensional Collapse</div><div class="cjk">维度坍缩</div></div>
+<div class="hud tr" id="hint"><div>WASD — walk</div><div>Drag — look · V — view</div><div>Scroll — collapse</div><div>Hold — stasis</div></div>
+<div class="hud bl">
+  <div class="row"><b>FOV</b><span id="hFov">01.8°</span><span class="dim">01.8° → 68.0°</span></div>
+  <div class="scale"><i id="hTick"></i></div>
+  <div class="row"><b>Focal dist</b><span id="hDist">318.3 m</span></div>
+  <div class="row"><b>Phase</b><span id="hPhase">0.000</span><span class="dim" id="hName">ink</span></div>
+</div>
+<div class="hud" id="bar">
+  <button type="button" id="view" aria-label="Change view"><b>视</b><u>V</u></button>
+  <button type="button" data-m="step" aria-label="Fold Step"><b>折</b><u>Space</u></button>
+  <button type="button" data-m="sever" aria-label="Sever"><b>斩</b><u>Q</u></button>
+  <button type="button" data-m="upfall" aria-label="Upfall"><b>逆</b><u>E</u></button>
+  <button type="button" data-m="flat" aria-label="Flatland"><b>降</b><u>R</u></button>
+  <button type="button" data-m="zero" aria-label="Zero"><b>零</b><u>F</u></button>
+</div>
+<div class="hud" id="call" aria-hidden="true"><div class="k"></div><div class="e"></div></div>
+<div id="stick" aria-label="Walk"><i></i></div>
+<div class="hud br"><button id="snd" type="button" aria-pressed="false">Sound<span></span></button></div>
+<div id="err">This piece needs WebGL 2. Please open it in a current desktop browser.</div>
+<script type="module">

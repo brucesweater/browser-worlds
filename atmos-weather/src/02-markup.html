@@ -1,0 +1,71 @@
+<div id="app">
+  <canvas id="gl" aria-label="Live 3D weather scene. Drag to look around, scroll to zoom, click to throw a gust or a lightning strike."></canvas>
+  <div id="flash"></div>
+  <div class="vignette"></div>
+  <div id="tourBar"></div>
+
+  <header class="top">
+    <div class="brand">
+      <svg viewBox="0 0 26 26" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round">
+        <circle cx="13" cy="13" r="11.2" opacity=".45"/>
+        <path d="M4 15.5c3-3.4 6-3.4 9 0s6 3.4 9 0"/><path d="M6.5 10.5c2.2-2.4 4.3-2.4 6.5 0s4.3 2.4 6.5 0" opacity=".7"/>
+      </svg>
+      <b>Atmos</b><span>Weather simulator</span>
+    </div>
+    <nav class="tools glass" aria-label="Controls">
+      <button class="tool" id="btnSound" aria-pressed="false" title="Sound (M)">
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M2 6v4h2.6L8 13V3L4.600 6z"/><path id="sndWave" d="M10.600 5.500c1.200 1.400 1.200 3.600 0 5M12.600 3.600c2.200 2.500 2.200 6.300 0 8.800"/></svg>
+        <em style="font-style:normal">Sound</em>
+      </button>
+      <button class="tool" id="btnTour" aria-pressed="false" title="Play every weather in turn (T)">
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3.500v9l7-4.500z"/></svg>
+        <em style="font-style:normal">Tour</em>
+      </button>
+      <button class="tool" id="btnUnits" title="Switch units (U)"><span id="unitLab" style="font-family:var(--f-data)">°F</span></button>
+      <button class="tool" id="btnPanel" aria-pressed="true" title="Instruments (I)">
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><path d="M3 4.500h10M3 8h10M3 11.500h10"/><circle cx="6" cy="4.500" r="1.500" fill="currentColor"/><circle cx="10.500" cy="8" r="1.500" fill="currentColor"/><circle cx="5" cy="11.500" r="1.500" fill="currentColor"/></svg>
+      </button>
+      <button class="tool" id="btnFull" title="Fullscreen (F)">
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M2.500 6V2.500H6M10 2.500h3.500V6M13.500 10v3.500H10M6 13.500H2.500V10"/></svg>
+      </button>
+    </nav>
+  </header>
+
+  <section class="hero" aria-live="polite">
+    <p class="eyebrow"><i></i><span id="grp">Calm</span><em>/</em><span id="clock">13:00</span><em>/</em><span id="sunState">Sun 62° up</span></p>
+    <h1 id="wxName">Fair Weather</h1>
+    <p class="desc" id="wxDesc"></p>
+  </section>
+
+  <aside class="panel glass" id="panel" aria-label="Instruments">
+    <div class="readouts">
+      <div class="cell"><label>Temperature</label><output id="oTemp">70<small>°F</small></output><p id="oFeel">Feels like 70°</p></div>
+      <div class="cell"><label>Wind</label><output id="oWind">8<small>mph</small></output><p id="oBft">Force 2 · light breeze</p></div>
+      <div class="cell"><label>Humidity</label><output id="oHum">52<small>%</small></output><div class="gauge"><b id="gHum"></b></div></div>
+      <div class="cell"><label>Pressure</label><output id="oPres">30.02<small>inHg</small></output><p id="oTrend">Steady</p></div>
+      <div class="cell"><label>Visibility</label><output id="oVis">10<small>mi</small></output><div class="gauge"><b id="gVis"></b></div></div>
+      <div class="cell"><label>Precipitation</label><output id="oPrec">0.00<small>in/h</small></output><p id="oPType">None</p></div>
+    </div>
+    <div class="metar"><span class="lab">Station report · METAR</span><code id="metar">KATM 091800Z 27007KT 10SM SCT045 21/11 A3002</code></div>
+    <details class="mix" id="mix" open>
+      <summary><span class="lab">Mix your own weather</span></summary>
+      <div class="sl"><label for="sTime">Time</label><input type="range" id="sTime" min="0" max="24" step="0.05"><output id="vTime"></output></div>
+      <div class="sl"><label for="sTemp">Temp</label><input type="range" id="sTemp" min="-30" max="48" step="1"><output id="vTemp"></output></div>
+      <div class="sl"><label for="sWind">Wind</label><input type="range" id="sWind" min="0" max="1" step="0.01"><output id="vWind"></output></div>
+      <div class="sl"><label for="sCloud">Cloud</label><input type="range" id="sCloud" min="0" max="1" step="0.01"><output id="vCloud"></output></div>
+      <div class="sl"><label for="sRain">Rain</label><input type="range" id="sRain" min="0" max="1" step="0.01"><output id="vRain"></output></div>
+      <div class="sl"><label for="sSnow">Snow</label><input type="range" id="sSnow" min="0" max="1" step="0.01"><output id="vSnow"></output></div>
+      <div class="sl"><label for="sHail">Hail</label><input type="range" id="sHail" min="0" max="1" step="0.01"><output id="vHail"></output></div>
+      <div class="sl"><label for="sFog">Fog</label><input type="range" id="sFog" min="0" max="1" step="0.01"><output id="vFog"></output></div>
+      <div class="sl"><label for="sThunder">Lightning</label><input type="range" id="sThunder" min="0" max="1" step="0.01"><output id="vThunder"></output></div>
+      <div class="sl"><label for="sVol">Volume</label><input type="range" id="sVol" min="0" max="1" step="0.01" value="0.8"><output id="vVol"></output></div>
+    </details>
+  </aside>
+
+  <div id="hint">Drag to look around · scroll to zoom · click for lightning · ← → change weather</div>
+  <button id="soundCta" class="glass">
+    <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M2 6v4h2.6L8 13V3L4.600 6z"/><path d="M10.600 5.500c1.200 1.400 1.200 3.600 0 5M12.600 3.600c2.200 2.500 2.200 6.300 0 8.800"/></svg>
+    Turn on sound
+  </button>
+  <footer class="dock glass" id="dock" aria-label="Weather types"></footer>
+</div>

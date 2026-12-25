@@ -1,0 +1,1110 @@
+<title>鹈鹕骑自行车</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=Ma+Shan+Zheng&family=Noto+Sans+SC:wght@400;500;700&display=swap">
+<style>
+/* Layout: the live seaside road is the hero, a handlebar cyclocomputer strip sits under it,
+   then a field-guide plate of bird + bike and a chart that measures pelicans in bicycles. */
+:root{
+  --bg:#e9f2f0; --surface:#f6faf9; --ink:#12302f; --muted:#4b6664; --line:rgba(18,48,47,.15);
+  --accent:#e98f2a; --accent-ink:#2b1705; --bike:#d4483b; --sea:#2a8396;
+  --lcd:#132328; --lcd-ink:#dcf3e8; --lcd-dim:#86a69e; --lcd-line:rgba(220,243,232,.22);
+  --plate-bg:#f2f7f4; --plate-ink:#12302f; --plate-line:rgba(18,48,47,.2);
+  --f-display:"Ma Shan Zheng","STXingkai","STKaiti","KaiTi",serif;
+  --f-body:"Noto Sans SC","PingFang SC","Hiragino Sans GB","Microsoft YaHei",system-ui,sans-serif;
+  --f-mono:"IBM Plex Mono",ui-monospace,"SF Mono",Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#0c1a21; --surface:#132630; --ink:#e2eeeb; --muted:#94aca8; --line:rgba(226,238,235,.14);
+    --accent:#f2a541; --accent-ink:#241304; --bike:#ea6a5e; --sea:#58b5c6;
+    --lcd:#071419; --lcd-ink:#cdeee0; --lcd-dim:#6f948b; --lcd-line:rgba(205,238,224,.2);
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#0c1a21; --surface:#132630; --ink:#e2eeeb; --muted:#94aca8; --line:rgba(226,238,235,.14);
+  --accent:#f2a541; --accent-ink:#241304; --bike:#ea6a5e; --sea:#58b5c6;
+  --lcd:#071419; --lcd-ink:#cdeee0; --lcd-dim:#6f948b; --lcd-line:rgba(205,238,224,.2);
+  color-scheme:dark;
+}
+
+/* Scene + rider palette. The scene keeps its own day/night switch; the plate is always "day". */
+.scene-wrap, .plate{
+  --sky1:#6db6d4; --sky2:#bfe1ea; --sky3:#f7e3c3; --sun:#fff4d2; --sunglow:#ffe9a8; --crater:rgba(120,110,90,.18);
+  --star:#ffffff; --night:0; --glow:0;
+  --cloud:#ffffff; --far:#93b9c1; --far2:#b3d0d4; --lh:#f6f2ea; --lhstripe:#c9473a;
+  --sea1:#3c9db1; --sea2:#1e6c82; --wave:rgba(255,255,255,.55); --glint:#fff8dc;
+  --wall:#cbbda3; --wall2:#ab9d84; --walltop:#e6dbc5; --rail:#33515a;
+  --road:#5a6367; --road2:#4d5559; --dash:#f3e5ba; --curb:#9da29f; --sand:#e3cf9e; --grass:#7f9a52;
+  --lamp:#ffe7a0; --title:#12302f; --boat:#f7f3ea; --sail:#fff9ee; --shadow:rgba(16,30,32,.24);
+  --gull:#ffffff; --gullwing:#a7b2b8; --fish:#a9c3cf; --fish2:#5f8597;
+  --plum:#fefcf7; --plum2:#e6ded2; --plum3:#c6bcad; --prim:#2c2928;
+  --bill:#f4a73b; --bill2:#d5802b; --nail:#d5512b; --pouch:#f8c75d; --pouch2:#e0a23b; --skin:#f6b79c;
+  --leg:#f08b3a; --leg2:#c56a28; --frame:#d4483b; --frame2:#a93428;
+  --metal:#c9d0d4; --metal2:#89949a; --tire:#25282a; --tirehl:rgba(255,255,255,.14); --tread:#3d4245;
+  --spoke:#b4bdc2; --hub:#98a2a7; --saddle:#5b3a29; --bell:#dde2e5;
+  --scarf:#1f6e8c; --scarf2:#164f66; --scarfstripe:#f7f1e3; --eye:#2b1d17;
+}
+.scene-wrap.night{
+  --sky1:#07131f; --sky2:#122c44; --sky3:#2a4a63; --sun:#f1eedf; --sunglow:#7f9ab8; --crater:rgba(60,70,90,.22);
+  --night:1; --glow:1;
+  --cloud:#2b445a; --far:#18303f; --far2:#21394a; --lh:#c9cdd0; --lhstripe:#8a3a33;
+  --sea1:#123a52; --sea2:#08202f; --wave:rgba(170,215,240,.28); --glint:#dfe8f5;
+  --wall:#4c5157; --wall2:#3a3f44; --walltop:#5f656b; --rail:#141f26;
+  --road:#2d3337; --road2:#262b2f; --dash:#bdb28c; --curb:#494f53; --sand:#5b5443; --grass:#3d4d33;
+  --title:#edf4f2; --boat:#9aa3a8; --sail:#b9c0c4; --shadow:rgba(0,0,0,.35);
+  --gull:#c9d0d6; --gullwing:#727d85; --fish:#8fb0c2; --fish2:#4c7184;
+  --plum:#d9dfe3; --plum2:#adb7be; --plum3:#8d979e; --prim:#1d1c1c;
+  --bill:#d18d33; --bill2:#a8692a; --nail:#a9472a; --pouch:#d1a44c; --pouch2:#a8803a; --skin:#c99683;
+  --leg:#c8732f; --leg2:#97561f; --frame:#b23d32; --frame2:#842c24;
+  --metal:#9aa4aa; --metal2:#677177; --tire:#141618; --tirehl:rgba(200,225,240,.22); --tread:#2a2e31;
+  --spoke:#8a949a; --hub:#6f797e; --saddle:#3d281d; --bell:#aeb6ba;
+  --scarf:#2b7fa0; --scarf2:#1b5870; --scarfstripe:#c9cfd2; --eye:#120c09;
+}
+
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--f-body);font-size:16px;line-height:1.7;-webkit-font-smoothing:antialiased}
+h1,h2,h3{text-wrap:balance}
+:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+
+/* ---------- hero ---------- */
+.scene-wrap{position:relative;height:max(clamp(440px,72vh,760px),30vw);overflow:hidden;background:var(--sky2)}
+#scene{position:absolute;inset:0;width:100%;height:100%;display:block;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+.scene-wrap *{transition:fill 1.2s ease,stroke 1.2s ease}
+.scene-wrap stop{transition:stop-color 1.2s ease}
+.night-only{opacity:var(--night);transition:opacity 1.2s ease}
+.glow{opacity:var(--glow);transition:opacity 1.2s ease}
+.tw{animation:tw 3.2s ease-in-out infinite}
+@keyframes tw{50%{opacity:.25}}
+
+.title-block{position:absolute;left:0;top:0;max-width:min(600px,100%);padding:clamp(20px,4vw,52px) clamp(16px,5vw,64px);color:var(--title);pointer-events:none;transition:color 1.2s ease}
+.eyebrow{margin:0 0 6px;font-size:13px;letter-spacing:.18em;font-weight:500;opacity:.8}
+h1{margin:0;font-family:var(--f-display);font-weight:400;font-size:clamp(54px,9vw,124px);line-height:1;letter-spacing:.02em}
+.lede{margin:14px 0 0;font-size:clamp(14px,1.5vw,17px);line-height:1.65;max-width:27em}
+
+.console{background:var(--lcd);color:var(--lcd-ink);display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:14px 32px;padding:14px clamp(16px,4vw,48px)}
+.readouts{display:flex;flex-wrap:wrap;gap:10px clamp(18px,3vw,36px);margin:0}
+.ro{display:flex;flex-direction:column;line-height:1.2;min-width:5.6em}
+.ro dt{font-size:12px;letter-spacing:.14em;color:var(--lcd-dim)}
+.ro dd{margin:2px 0 0;font-family:var(--f-mono);font-size:13px;color:var(--lcd-dim);white-space:nowrap}
+.ro dd b{font-size:26px;font-weight:600;color:var(--lcd-ink);font-variant-numeric:tabular-nums}
+.ro dd b.bump{animation:bump .5s ease}
+@keyframes bump{30%{color:var(--accent)}}
+.controls{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.speed{display:inline-flex;align-items:center;gap:10px;font-size:14px;color:var(--lcd-dim);margin-right:6px}
+.speed input{width:clamp(110px,14vw,170px);accent-color:var(--accent)}
+.controls button{font:inherit;font-size:14px;line-height:1.2;color:var(--lcd-ink);background:transparent;border:1px solid var(--lcd-line);border-radius:999px;padding:8px 14px;cursor:pointer;display:inline-flex;align-items:center;gap:8px}
+.controls button:hover{border-color:var(--lcd-dim)}
+.controls button[aria-pressed="true"]{background:var(--lcd-ink);color:var(--lcd)}
+.controls button[aria-pressed="true"] kbd{color:var(--lcd);border-color:var(--lcd)}
+.controls button.go{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.controls button.go kbd{color:var(--accent-ink);border-color:var(--accent-ink)}
+kbd{font-family:var(--f-mono);font-size:11px;color:var(--lcd-dim);border:1px solid var(--lcd-line);border-radius:4px;padding:0 5px}
+
+/* ---------- sections ---------- */
+main{padding-inline:clamp(16px,5vw,64px)}
+section{max-width:1120px;margin-inline:auto;padding-block:clamp(52px,8vw,96px)}
+section + section{border-top:1px solid var(--line)}
+h2{margin:0 0 10px;font-family:var(--f-display);font-weight:400;font-size:clamp(40px,6vw,64px);line-height:1.1}
+.intro{margin:0 0 34px;max-width:38em;color:var(--muted)}
+
+.anatomy{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:clamp(24px,4vw,48px);align-items:start}
+.plate{margin:0;background:var(--plate-bg);border:1px solid var(--plate-line);border-radius:6px;padding:12px 12px 6px;color:var(--plate-ink)}
+.plate svg{display:block;width:100%;height:auto}
+.plate figcaption{font-size:12px;letter-spacing:.06em;color:var(--plate-ink);opacity:.7;padding:6px 6px 4px;border-top:1px solid var(--plate-line);margin-top:6px}
+.mk{cursor:pointer}
+.mk circle.dot{fill:var(--plate-ink);transition:fill .2s,r .2s}
+.mk text{fill:var(--plate-bg);font:600 11px var(--f-mono);text-anchor:middle;dominant-baseline:central;pointer-events:none}
+.mk line{stroke:var(--plate-ink);stroke-width:1}
+.mk circle.pin{fill:var(--plate-ink)}
+.mk.on circle.dot{fill:var(--accent);r:11}
+.mk.on text{fill:var(--accent-ink)}
+.mk:focus{outline:none}
+.mk:focus-visible circle.dot{stroke:var(--accent);stroke-width:3}
+
+.parts{list-style:none;margin:0;padding:0;display:grid;gap:2px}
+.parts li{display:grid;grid-template-columns:28px minmax(0,1fr);gap:12px;padding:10px 12px;border-radius:6px;cursor:default;transition:background .2s}
+.parts li.on{background:var(--surface)}
+.parts .n{font:600 13px/26px var(--f-mono);width:26px;height:26px;border-radius:50%;text-align:center;background:var(--ink);color:var(--bg);transition:background .2s,color .2s}
+.parts li.on .n{background:var(--accent);color:var(--accent-ink)}
+.parts h3{margin:0;font-size:16px;font-weight:700;line-height:1.5}
+.parts p{margin:2px 0 0;font-size:14px;line-height:1.65;color:var(--muted)}
+.parts .grp{font-size:12px;letter-spacing:.16em;color:var(--muted);padding:14px 12px 4px;display:block}
+.parts .grp:first-child{padding-top:0}
+
+.ruler{display:grid;gap:14px;max-width:880px}
+.row{display:grid;grid-template-columns:minmax(0,11em) minmax(0,1fr) 4.5em;gap:16px;align-items:center}
+.row .lbl{font-size:15px;line-height:1.35}
+.row .lbl small{display:block;font-size:12.5px;color:var(--muted)}
+.track{position:relative;height:16px;background:repeating-linear-gradient(90deg,var(--line) 0 1px,transparent 1px 25%)}
+.bar{position:absolute;left:0;top:0;bottom:0;border-radius:2px;background:var(--accent)}
+.bar.bike{background:var(--bike)}
+.bar.wheel{background:var(--muted)}
+.row .val{font:600 15px var(--f-mono);font-variant-numeric:tabular-nums;text-align:right}
+.axis{display:grid;grid-template-columns:minmax(0,11em) minmax(0,1fr) 4.5em;gap:16px}
+.axis .ticks{position:relative;height:20px;font:12px var(--f-mono);color:var(--muted)}
+.axis .ticks span{position:absolute;top:0;transform:translateX(-50%);white-space:nowrap}
+.axis .ticks span:first-child{transform:none}
+.axis .ticks span:last-child{transform:translateX(-100%)}
+
+.extras{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr) minmax(0,1fr);gap:clamp(20px,3vw,40px);margin-top:clamp(40px,6vw,64px)}
+.extra .big{font:600 clamp(34px,4.4vw,48px)/1 var(--f-mono);letter-spacing:-.02em;display:flex;align-items:baseline;gap:8px}
+.extra .big small{font:500 15px var(--f-body);letter-spacing:0;color:var(--muted)}
+.extra p{margin:10px 0 0;font-size:14.5px;color:var(--muted);max-width:26em}
+.bottles{display:flex;flex-wrap:wrap;gap:3px;margin-top:14px}
+.bottles svg{width:15px;height:34px;display:block}
+
+footer{padding:36px clamp(16px,5vw,64px) 48px;border-top:1px solid var(--line);color:var(--muted);font-size:14px}
+footer .inner{max-width:1120px;margin-inline:auto;display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:24px 48px}
+footer p{margin:0;max-width:40em}
+footer .keys{font-family:var(--f-mono);font-size:13px;line-height:2}
+
+@media (max-width:820px){
+  .anatomy{grid-template-columns:minmax(0,1fr)}
+  .extras{grid-template-columns:minmax(0,1fr)}
+  footer .inner{grid-template-columns:minmax(0,1fr)}
+}
+@media (max-width:560px){
+  .row,.axis{grid-template-columns:minmax(0,1fr) 3.6em;gap:6px 12px}
+  .row .lbl{grid-column:1 / -1}
+  .axis > span:first-child{display:none}
+  .console{gap:12px}
+  .readouts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));width:100%}
+  .ro dd b{font-size:22px}
+  .speed{width:100%}
+  .speed input{flex:1}
+  .controls{width:100%}
+  .controls button{padding:8px 13px}
+  .controls kbd{display:none}
+}
+@media (prefers-reduced-motion: reduce){
+  .tw{animation:none}
+  .scene-wrap *,.scene-wrap stop{transition:none}
+}
+</style>
+
+<header class="hero">
+  <div class="scene-wrap" id="wrap">
+    <svg id="scene" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMax slice" role="img" aria-label="一只戴蓝围巾的白鹈鹕，骑着红色自行车沿海边公路前进。"></svg>
+    <div class="title-block">
+      <p class="eyebrow">海滨公路 · 正在骑行</p>
+      <h1>鹈鹕骑自行车</h1>
+      <p class="lede">一只白鹈鹕，一辆红色单车，一条骑不完的海边公路。<span class="hint">海里会跳出鱼。低的会直接进嘴，高的要跳起来接：按空格，或者点一下画面。</span></p>
+    </div>
+  </div>
+  <div class="console" role="group" aria-label="骑行码表和控制">
+    <dl class="readouts">
+      <div class="ro"><dt>速度</dt><dd><b id="v-speed">12.0</b> km/h</dd></div>
+      <div class="ro"><dt>踏频</dt><dd><b id="v-cad">62</b> rpm</dd></div>
+      <div class="ro"><dt>里程</dt><dd><b id="v-dist">0</b> <span id="v-unit">m</span></dd></div>
+      <div class="ro"><dt>接到的鱼</dt><dd><b id="v-fish">0</b> 条</dd></div>
+    </dl>
+    <div class="controls">
+      <label class="speed" for="speed">车速 <input id="speed" type="range" min="3" max="28" step="1" value="12"></label>
+      <button id="btn-bell" type="button">打铃 <kbd>B</kbd></button>
+      <button id="btn-hop" type="button" class="go">跳 <kbd>空格</kbd></button>
+      <button id="btn-night" type="button" aria-pressed="false">夜晚 <kbd>N</kbd></button>
+      <button id="btn-pause" type="button" aria-pressed="false">暂停 <kbd>P</kbd></button>
+    </div>
+  </div>
+</header>
+
+<main>
+  <section id="anatomy" aria-labelledby="h-anatomy">
+    <h2 id="h-anatomy">拆开看看</h2>
+    <p class="intro">单车按真实尺寸画：车轮直径 68 厘米，曲柄 170 毫米，前后齿数 36 和 24。鹈鹕的腿为了够到脚踏，画得比真的长了不少。把鼠标移到编号上，或者用 Tab 键逐个查看。</p>
+    <div class="anatomy">
+      <figure class="plate">
+        <svg id="plate" viewBox="-180 -372 370 392" role="img" aria-label="鹈鹕和自行车的分解图，标有 8 个编号"></svg>
+        <figcaption>图版 1　白鹈鹕 <i>Pelecanus onocrotalus</i>，骑 700C 城市车</figcaption>
+      </figure>
+      <ol class="parts" id="parts">
+        <li class="grp" aria-hidden="true">鸟</li>
+        <li data-i="1"><span class="n">1</span><div><h3>喉囊</h3><p>下喙挂着一大片能撑开的皮囊。褐鹈鹕的喉囊能兜住约 11 升水。它连水带鱼一起兜住，把水排掉再吞鱼，并不拿喉囊存鱼。</p></div></li>
+        <li data-i="2"><span class="n">2</span><div><h3>喙尖的钩</h3><p>上喙末端有一个向下弯的小钩，用来钩住滑溜溜的鱼。</p></div></li>
+        <li data-i="3"><span class="n">3</span><div><h3>黑色翅尖</h3><p>白鹈鹕的初级飞羽是黑色的。含黑色素的羽毛更耐磨，正好长在最容易磨损的翅尖。这里它正握着车把。</p></div></li>
+        <li data-i="4"><span class="n">4</span><div><h3>全蹼足</h3><p>四个脚趾之间全都连着蹼，划水很有力。踩脚踏也不容易滑脱。</p></div></li>
+        <li class="grp" aria-hidden="true">车</li>
+        <li data-i="5"><span class="n">5</span><div><h3>菱形车架</h3><p>前三角加后三角，自行车最经典的结构，又轻又结实。</p></div></li>
+        <li data-i="6"><span class="n">6</span><div><h3>牙盘和飞轮</h3><p>前 36 齿，后 24 齿，传动比 1.5。脚蹬一圈，后轮转一圈半。</p></div></li>
+        <li data-i="7"><span class="n">7</span><div><h3>车铃</h3><p>按“打铃”或 B 键。路边的海鸥听到会飞走。</p></div></li>
+        <li data-i="8"><span class="n">8</span><div><h3>车灯</h3><p>天黑自动亮。切到夜晚看看路灯和灯塔。</p></div></li>
+      </ol>
+    </div>
+  </section>
+
+  <section id="ruler" aria-labelledby="h-ruler">
+    <h2 id="h-ruler">以单车为尺</h2>
+    <p class="intro">这辆车从后轮到前轮全长约 1.75 米。拿它当尺子，量一量鹈鹕。</p>
+    <div class="ruler" id="ruler-rows"></div>
+    <div class="extras">
+      <div class="extra">
+        <div class="big">11 <small>升</small></div>
+        <p>褐鹈鹕喉囊的最大容量，约等于 15 个 750 毫升的骑行水壶。</p>
+        <div class="bottles" id="bottles" aria-hidden="true"></div>
+      </div>
+      <div class="extra">
+        <div class="big">8 <small>种</small></div>
+        <p>现存鹈鹕的种数。除了南极洲，每个大洲都有。</p>
+      </div>
+      <div class="extra">
+        <div class="big">3000 <small>万年</small></div>
+        <p>法国出土的一块鹈鹕化石的年代。那时候的喙，跟今天的几乎一样。</p>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="inner">
+    <p>“画一只骑自行车的鹈鹕”是一道流行的 AI 绘图测试题。鹈鹕的身材根本不适合骑车，自行车的结构又很容易画错，两样凑在一起就特别难。这一版的车按真实几何画，腿用反向运动学跟着脚踏转。</p>
+    <p class="keys">← → 调速　空格 跳<br>B 打铃　N 昼夜　P 暂停</p>
+  </div>
+</footer>
+
+<script>
+(() => {
+'use strict';
+const NS = 'http://www.w3.org/2000/svg';
+const $ = s => document.querySelector(s);
+const TAU = Math.PI * 2, DEG = 180 / Math.PI;
+const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+const rand = (a, b) => a + Math.random() * (b - a);
+const mod = (a, n) => ((a % n) + n) % n;
+const f1 = n => n.toFixed(1);
+function el(tag, a, p) {
+  const e = document.createElementNS(NS, tag);
+  if (a) for (const k in a) {
+    const v = a[k];
+    if (v == null) continue;
+    if ((k === 'fill' || k === 'stroke' || k === 'stop-color') && typeof v === 'string' && v.startsWith('var(')) e.style.setProperty(k, v);
+    else e.setAttribute(k, v);
+  }
+  if (p) p.appendChild(e);
+  return e;
+}
+const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/* ------------------------------------------------------------------
+   Bike geometry. 1 unit = 5.15 mm, so the 66-unit wheel radius is a
+   340 mm 700C wheel with its tyre. x points forward, y down, ground y=0.
+------------------------------------------------------------------- */
+const G = {
+  R: 66, rear: [-100, -66], front: [100, -66], bb: [-20, -52],
+  crank: 33, ring: 16, cog: 10.7, gear: 36 / 24,
+  hipN: [-36, -188], hipF: [-46, -191], thigh: 86, shin: 88,
+};
+const M_PER_UNIT = 0.34 / 66;
+const FOOT = 'M-4,-4 C-3,3 3,8 10,9 L33,11 Q37,9.5 34,7.2 L29,6.4 Q33,4.4 30,2.4 L24,1.4 Q27,-0.6 24,-2 L8,-3 Z';
+const FISH = 'M15,0 C9,-8 -5,-8 -10,-2 L-18,-9 L-16,0 L-18,9 L-10,2 C-5,8 9,8 15,0 Z';
+
+function bez(p0, p1, p2, p3, t) {
+  const u = 1 - t;
+  return [u*u*u*p0[0] + 3*u*u*t*p1[0] + 3*u*t*t*p2[0] + t*t*t*p3[0],
+          u*u*u*p0[1] + 3*u*u*t*p1[1] + 3*u*t*t*p2[1] + t*t*t*p3[1]];
+}
+function bezD(p0, p1, p2, p3, t) {
+  const u = 1 - t;
+  return [3*u*u*(p1[0]-p0[0]) + 6*u*t*(p2[0]-p1[0]) + 3*t*t*(p3[0]-p2[0]),
+          3*u*u*(p1[1]-p0[1]) + 6*u*t*(p2[1]-p1[1]) + 3*t*t*(p3[1]-p2[1])];
+}
+
+/* ------------------------------------------------------------------
+   The rider: a great white pelican on a diamond-frame city bike.
+   buildRider draws it once; update(pose) moves the parts each frame.
+------------------------------------------------------------------- */
+function buildRider(parent, id) {
+  const g = el('g', {}, parent);
+  const defs = el('defs', {}, g);
+  const bg = el('linearGradient', { id: id + '-body', gradientUnits: 'userSpaceOnUse', x1: 0, y1: -262, x2: 0, y2: -172 }, defs);
+  el('stop', { offset: 0, 'stop-color': 'var(--plum)' }, bg);
+  el('stop', { offset: .6, 'stop-color': 'var(--plum)' }, bg);
+  el('stop', { offset: 1, 'stop-color': 'var(--plum2)' }, bg);
+  const bodyFill = `url(#${id}-body)`;
+  const R = { g };
+
+  function wheel(cx, cy) {
+    const w = el('g', { transform: `translate(${cx},${cy})` }, g);
+    el('circle', { r: G.R - 3.5, fill: 'none', stroke: 'var(--tire)', 'stroke-width': 7 }, w);
+    el('circle', { r: G.R - 1, fill: 'none', stroke: 'var(--tirehl)', 'stroke-width': 1 }, w);
+    el('circle', { r: G.R - 8.2, fill: 'none', stroke: 'var(--metal)', 'stroke-width': 2.4 }, w);
+    const blur = el('circle', { r: G.R - 9.5, fill: 'var(--spoke)', opacity: 0 }, w);
+    const rot = el('g', {}, w);
+    el('circle', { r: G.R - 3.5, fill: 'none', stroke: 'var(--tread)', 'stroke-width': 2.2, 'stroke-dasharray': '2 8' }, rot);
+    const spokes = el('g', {}, rot);
+    let d = '';
+    for (let i = 0; i < 18; i++) {
+      const a = i / 18 * TAU, a2 = a + (i % 2 ? .5 : -.5);
+      d += `M${f1(4 * Math.cos(a2))},${f1(4 * Math.sin(a2))}L${f1((G.R - 9) * Math.cos(a))},${f1((G.R - 9) * Math.sin(a))}`;
+    }
+    el('path', { d, stroke: 'var(--spoke)', 'stroke-width': .9, fill: 'none' }, spokes);
+    el('rect', { x: G.R - 13, y: -1.2, width: 5, height: 2.4, rx: 1, fill: 'var(--metal2)' }, rot);
+    el('circle', { r: 5.5, fill: 'var(--hub)' }, w);
+    el('circle', { r: 2, fill: 'var(--metal2)' }, w);
+    return { rot, spokes, blur };
+  }
+
+  function leg(far) {
+    const L = {};
+    L.g = el('g', {}, g);
+    L.thighO = el('line', { stroke: far ? 'var(--plum3)' : 'var(--plum2)', 'stroke-width': far ? 20 : 23, 'stroke-linecap': 'round' }, L.g);
+    L.thigh = el('line', { stroke: far ? 'var(--plum2)' : 'var(--plum)', 'stroke-width': far ? 17 : 20, 'stroke-linecap': 'round' }, L.g);
+    L.shin = el('line', { stroke: far ? 'var(--leg2)' : 'var(--leg)', 'stroke-width': far ? 7 : 8.5, 'stroke-linecap': 'round' }, L.g);
+    L.foot = el('g', {}, L.g);
+    el('path', { d: FOOT, fill: far ? 'var(--leg2)' : 'var(--leg)' }, L.foot);
+    el('path', { d: 'M8,3 L30,8.5 M10,0.5 L27,3', stroke: far ? 'var(--leg)' : 'var(--leg2)', 'stroke-width': .9, fill: 'none', opacity: .7 }, L.foot);
+    return L;
+  }
+
+  // far side first: far grip + wing tip, far crank, far leg
+  el('path', { d: 'M40,-208 C47,-200 54,-195 59,-192 C58,-188 54,-187 50,-189 C45,-195 40,-200 35,-204 Z', fill: 'var(--prim)' }, g);
+  el('path', { d: 'M58,-191 L47,-189', stroke: 'var(--tire)', 'stroke-width': 6, 'stroke-linecap': 'round' }, g);
+  R.crankF = el('line', { stroke: 'var(--metal2)', 'stroke-width': 5, 'stroke-linecap': 'round' }, g);
+  R.pedalF = el('rect', { width: 16, height: 4.5, rx: 1.5, fill: 'var(--tread)' }, g);
+  R.legF = leg(true);
+
+  R.wheelR = wheel(...G.rear);
+  R.wheelF = wheel(...G.front);
+
+  // frame
+  const fr = el('g', { fill: 'none', 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }, g);
+  R.frame = fr;
+  el('path', { d: 'M-100,-66 L-20,-52', stroke: 'var(--frame)', 'stroke-width': 5 }, fr);
+  el('path', { d: 'M-100,-66 L-49,-145', stroke: 'var(--frame)', 'stroke-width': 4.5 }, fr);
+  el('path', { d: 'M78,-133 C84,-111 93,-86 100,-66', stroke: 'var(--frame)', 'stroke-width': 5.5 }, fr);
+  el('path', { d: 'M-50,-150 L-57,-173', stroke: 'var(--metal)', 'stroke-width': 5 }, fr);
+  el('path', { d: 'M-20,-52 L-50,-151 M-50,-148 L71,-156 M-20,-52 L77,-137', stroke: 'var(--frame)', 'stroke-width': 7.5 }, fr);
+  el('path', { d: 'M70,-162 L78,-132', stroke: 'var(--frame2)', 'stroke-width': 10 }, fr);
+  el('path', { d: 'M-100,-66 L-20,-52', stroke: 'var(--frame2)', 'stroke-width': 1.2, opacity: .5 }, fr);
+  el('path', { d: 'M-81,-178 C-72,-186 -52,-185 -37,-178 C-46,-173 -70,-172 -81,-178 Z', fill: 'var(--saddle)' }, g);
+
+  // drivetrain
+  R.cog = el('g', { transform: `translate(${G.rear})` }, g);
+  el('circle', { r: G.cog, fill: 'none', stroke: 'var(--metal2)', 'stroke-width': 2.6, 'stroke-dasharray': '2 1.6' }, R.cog);
+  el('circle', { r: G.cog - 3, fill: 'none', stroke: 'var(--metal)', 'stroke-width': 1.5 }, R.cog);
+  R.chainT = el('line', { x1: G.rear[0], y1: G.rear[1] - G.cog, x2: G.bb[0], y2: G.bb[1] - G.ring, stroke: 'var(--metal2)', 'stroke-width': 2.4, 'stroke-dasharray': '3.2 1.6' }, g);
+  R.chainB = el('line', { x1: G.rear[0], y1: G.rear[1] + G.cog, x2: G.bb[0], y2: G.bb[1] + G.ring, stroke: 'var(--metal2)', 'stroke-width': 2.4, 'stroke-dasharray': '3.2 1.6' }, g);
+  R.ring = el('g', { transform: `translate(${G.bb})` }, g);
+  el('circle', { r: G.ring, fill: 'none', stroke: 'var(--metal2)', 'stroke-width': 3.4, 'stroke-dasharray': '2.3 1.9' }, R.ring);
+  el('circle', { r: G.ring - 3, fill: 'none', stroke: 'var(--metal)', 'stroke-width': 2.4 }, R.ring);
+  let sp = '';
+  for (let i = 0; i < 5; i++) { const a = i / 5 * TAU; sp += `M0,0L${f1(13 * Math.cos(a))},${f1(13 * Math.sin(a))}`; }
+  el('path', { d: sp, stroke: 'var(--metal)', 'stroke-width': 2.6, 'stroke-linecap': 'round' }, R.ring);
+
+  // handlebar, grip, bell, headlight
+  el('path', { d: 'M70,-161 L72,-175 C76,-182 71,-189 60,-189 L51,-187.5', stroke: 'var(--metal)', 'stroke-width': 4, fill: 'none', 'stroke-linecap': 'round' }, g);
+  el('path', { d: 'M52,-187.5 L40,-185.5', stroke: 'var(--tire)', 'stroke-width': 7, 'stroke-linecap': 'round' }, g);
+  R.bell = el('g', {}, g);
+  el('path', { d: 'M58.5,-189 C58.5,-197.5 70.5,-197.5 70.5,-189 Z', fill: 'var(--bell)', stroke: 'var(--metal2)', 'stroke-width': .8 }, R.bell);
+  el('circle', { cx: 64.5, cy: -197.8, r: 1.5, fill: 'var(--metal2)' }, R.bell);
+  el('path', { d: 'M69,-190 l5,-3', stroke: 'var(--metal2)', 'stroke-width': 1.4, 'stroke-linecap': 'round' }, R.bell);
+  el('rect', { x: 79, y: -156, width: 11, height: 9, rx: 3, fill: 'var(--metal2)' }, g);
+  el('ellipse', { cx: 90.5, cy: -151.5, rx: 2.2, ry: 4.2, fill: 'var(--lamp)' }, g);
+  el('circle', { cx: 92, cy: -151.5, r: 9, fill: 'var(--lamp)', class: 'glow', opacity: .5 }, g).style.opacity = 'calc(var(--glow) * .55)';
+
+  // tail + body
+  el('path', { d: 'M-86,-214 L-125,-211 L-119,-204 L-127,-198 L-88,-195 Z', fill: 'var(--plum2)', stroke: 'var(--plum3)', 'stroke-width': .8 }, g);
+  R.body = el('path', { d: 'M-92,-200 C-96,-232 -64,-258 -24,-258 C4,-258 26,-246 30,-224 C33,-204 18,-186 -6,-180 C-30,-174 -62,-176 -80,-184 C-88,-188 -92,-194 -92,-200 Z', fill: bodyFill }, g);
+  el('path', { d: 'M-82,-198 q6,4 12,0 q6,4 12,0 M-84,-210 q6,4 12,0', stroke: 'var(--plum2)', 'stroke-width': 1.2, fill: 'none', 'stroke-linecap': 'round' }, g);
+
+  // scarf tails, neck, scarf band
+  R.tail2 = el('path', { fill: 'var(--scarf2)' }, g);
+  R.tail1 = el('path', { fill: 'var(--scarf)' }, g);
+  R.neck = el('path', { fill: 'var(--plum)' }, g);
+  R.band = el('path', { fill: 'var(--scarf)' }, g);
+  R.stripe = el('path', { fill: 'var(--scarfstripe)' }, g);
+  R.knot = el('ellipse', { rx: 6, ry: 5, fill: 'var(--scarf2)' }, g);
+
+  // head group (moves with head bob)
+  R.head = el('g', {}, g);
+  R.pouch = el('path', { fill: 'var(--pouch)', stroke: 'var(--pouch2)', 'stroke-width': 1.4, 'stroke-linejoin': 'round' }, R.head);
+  R.pouchFish = el('path', { d: FISH, fill: 'var(--pouch2)', opacity: 0 }, R.head);
+  el('path', { d: 'M42,-334 C78,-333 118,-322 148,-307 C152,-305 152,-301 148,-300 C118,-306 80,-317 42,-318 Z', fill: 'var(--bill)' }, R.head);
+  el('path', { d: 'M42,-318 C80,-316 118,-305 147,-300', stroke: 'var(--bill2)', 'stroke-width': 2.4, fill: 'none', 'stroke-linecap': 'round' }, R.head);
+  el('path', { d: 'M48,-331 C82,-329 116,-319 144,-306.5', stroke: 'var(--bill2)', 'stroke-width': 1, fill: 'none', opacity: .7 }, R.head);
+  el('path', { d: 'M144,-308 C152,-306 156,-302 152,-296 C150,-299 147,-300 144,-300 Z', fill: 'var(--nail)' }, R.head);
+  el('path', { d: 'M17,-337 C9,-344 1,-341 -6,-348 C-2,-339 2,-334 11,-330 C3,-332 -3,-331 -9,-334 C-1,-326 8,-325 17,-326 Z', fill: 'var(--plum)', stroke: 'var(--plum3)', 'stroke-width': .8 }, R.head);
+  el('ellipse', { cx: 30, cy: -326, rx: 19, ry: 15.5, fill: 'var(--plum)' }, R.head);
+  el('path', { d: 'M31,-336 C40,-339 48,-335 48.5,-328.5 C47,-323 38,-322 32.5,-325 Z', fill: 'var(--skin)' }, R.head);
+  R.eye = el('g', {}, R.head);
+  el('circle', { cx: 40, cy: -330, r: 3.4, fill: 'var(--eye)' }, R.eye);
+  el('circle', { cx: 41.2, cy: -331.3, r: 1.1, fill: '#ffffff' }, R.eye);
+
+  // near wing, gripping the bar
+  el('path', { d: 'M-30,-252 C-5,-258 18,-240 32,-214 C38,-204 44,-196 50,-190 C52,-186 50,-181 45,-181 C40,-183 37,-186 34,-190 C18,-200 -14,-208 -52,-210 C-68,-214 -70,-236 -54,-246 C-46,-250 -38,-252 -30,-252 Z', fill: 'var(--plum)', stroke: 'var(--plum3)', 'stroke-width': .9 }, g);
+  el('path', { d: 'M26,-222 C34,-210 44,-198 50,-190 C52,-186 50,-181 45,-181 C40,-183 37,-186 34,-190 C26,-198 16,-204 6,-207 C14,-212 20,-216 26,-222 Z', fill: 'var(--prim)' }, g);
+  el('path', { d: 'M-48,-213 q8,6 16,2 q8,6 16,2 q8,6 16,1 M-40,-236 q10,-6 22,-4 M-30,-224 q12,-5 26,-1', stroke: 'var(--plum3)', 'stroke-width': 1, fill: 'none', 'stroke-linecap': 'round' }, g);
+
+  // near crank + leg
+  R.crankN = el('line', { stroke: 'var(--metal)', 'stroke-width': 6, 'stroke-linecap': 'round' }, g);
+  el('circle', { cx: G.bb[0], cy: G.bb[1], r: 4, fill: 'var(--metal2)' }, g);
+  R.pedalN = el('rect', { width: 16, height: 4.5, rx: 1.5, fill: 'var(--tire)' }, g);
+  R.legN = leg(false);
+  el('ellipse', { cx: -40, cy: -191, rx: 15, ry: 10, fill: bodyFill }, g);
+
+  // ---------------- per-frame pose ----------------
+  function setLine(l, a, b) { l.setAttribute('x1', f1(a[0])); l.setAttribute('y1', f1(a[1])); l.setAttribute('x2', f1(b[0])); l.setAttribute('y2', f1(b[1])); }
+  function legIK(L, hip, P, phase) {
+    const tx = P[0] - 12, ty = P[1] - 10;
+    const dx = tx - hip[0], dy = ty - hip[1];
+    const a = G.thigh, b = G.shin;
+    const d = clamp(Math.hypot(dx, dy), Math.abs(a - b) + 1, a + b - .5);
+    const phi = Math.atan2(dy, dx);
+    const al = Math.acos(clamp((a * a + d * d - b * b) / (2 * a * d), -1, 1));
+    const knee = [hip[0] + a * Math.cos(phi - al), hip[1] + a * Math.sin(phi - al)];
+    const ank = [hip[0] + d * Math.cos(phi), hip[1] + d * Math.sin(phi)];
+    setLine(L.thighO, hip, knee); setLine(L.thigh, hip, knee); setLine(L.shin, knee, ank);
+    L.foot.setAttribute('transform', `translate(${f1(ank[0])},${f1(ank[1])}) rotate(${f1(-5 + 11 * Math.sin(phase - .6))})`);
+    return ank;
+  }
+  function tailPath(K, len, phase, s, t, w0) {
+    const top = [], bot = [], N = 12;
+    for (let i = 0; i <= N; i++) {
+      const u = i / N, d = u * len;
+      const x = K[0] - d * (.72 + .28 * s);
+      const y = K[1] + d * (.95 - .86 * s) + Math.sin(d * .09 - t * (5 + 9 * s) + phase) * (1.2 + 7 * s) * u;
+      const w = w0 * (1 - .3 * u) / 2;
+      top.push(f1(x) + ',' + f1(y - w)); bot.push(f1(x) + ',' + f1(y + w));
+    }
+    return 'M' + top.join('L') + 'L' + bot.reverse().join('L') + 'Z';
+  }
+
+  R.update = p => {
+    // wheels + spokes blur
+    const wd = f1(p.wheel * DEG);
+    R.wheelR.rot.setAttribute('transform', `rotate(${wd})`);
+    R.wheelF.rot.setAttribute('transform', `rotate(${wd})`);
+    const so = clamp(1 - (p.omega - 7) / 16, .18, 1);
+    for (const w of [R.wheelR, R.wheelF]) { w.spokes.setAttribute('opacity', so.toFixed(2)); w.blur.setAttribute('opacity', ((1 - so) * .28).toFixed(2)); }
+    R.cog.setAttribute('transform', `translate(${G.rear}) rotate(${wd})`);
+    R.ring.setAttribute('transform', `translate(${G.bb}) rotate(${f1(p.crank * DEG)})`);
+    const link = mod(p.crank * G.ring, 4.8);
+    R.chainT.setAttribute('stroke-dashoffset', f1(-link));
+    R.chainB.setAttribute('stroke-dashoffset', f1(link));
+
+    // cranks, pedals, legs
+    const c = Math.cos(p.crank), s = Math.sin(p.crank);
+    const PN = [G.bb[0] + G.crank * c, G.bb[1] + G.crank * s];
+    const PF = [G.bb[0] - G.crank * c, G.bb[1] - G.crank * s];
+    setLine(R.crankN, G.bb, PN); setLine(R.crankF, G.bb, PF);
+    R.pedalN.setAttribute('x', f1(PN[0] - 8)); R.pedalN.setAttribute('y', f1(PN[1] - 2.2));
+    R.pedalF.setAttribute('x', f1(PF[0] - 8)); R.pedalF.setAttribute('y', f1(PF[1] - 2.2));
+    R.footN = legIK(R.legN, G.hipN, PN, p.crank);
+    legIK(R.legF, G.hipF, PF, p.crank + Math.PI);
+
+    // neck: an S-curve whose top follows the head
+    const hx = p.hx, hy = p.hy;
+    const P0 = [4, -246], P1 = [30, -262], P2 = [0, -296], P3 = [22 + hx, -314 + hy];
+    const N = 16, Lp = [], Rp = [];
+    const edge = (t, extra) => {
+      const q = bez(P0, P1, P2, P3, t), dd = bezD(P0, P1, P2, P3, t), ln = Math.hypot(dd[0], dd[1]) || 1;
+      const n = [-dd[1] / ln, dd[0] / ln];
+      let w = (30 - 12 * t) / 2 + extra;
+      if (p.gulp >= 0) w += 7 * Math.exp(-(((t - p.gulp) / .09) ** 2));
+      return { q, n, w };
+    };
+    for (let i = 0; i <= N; i++) {
+      const { q, n, w } = edge(i / N, 0);
+      Lp.push(f1(q[0] + n[0] * w) + ',' + f1(q[1] + n[1] * w));
+      Rp.push(f1(q[0] - n[0] * w) + ',' + f1(q[1] - n[1] * w));
+    }
+    R.neck.setAttribute('d', 'M' + Lp.join('L') + 'L' + Rp.reverse().join('L') + 'Z');
+    const band = (t0, t1, extra) => {
+      const a = [], b = [];
+      for (let i = 0; i <= 4; i++) {
+        const { q, n, w } = edge(t0 + (t1 - t0) * i / 4, extra);
+        a.push(f1(q[0] + n[0] * w) + ',' + f1(q[1] + n[1] * w));
+        b.push(f1(q[0] - n[0] * w) + ',' + f1(q[1] - n[1] * w));
+      }
+      return 'M' + a.join('L') + 'L' + b.reverse().join('L') + 'Z';
+    };
+    R.band.setAttribute('d', band(.1, .27, 2.6));
+    R.stripe.setAttribute('d', band(.17, .2, 2.8));
+    const k = edge(.19, 3);
+    const K = [k.q[0] - k.n[0] * k.w, k.q[1] - k.n[1] * k.w];
+    R.knot.setAttribute('cx', f1(K[0])); R.knot.setAttribute('cy', f1(K[1]));
+    R.tail1.setAttribute('d', tailPath(K, 64 + 18 * p.sp, 0, p.sp, p.t, 10));
+    R.tail2.setAttribute('d', tailPath([K[0] + 2, K[1] + 2], 52 + 14 * p.sp, 1.9, p.sp, p.t, 8.5));
+
+    // head, pouch, eye
+    R.head.setAttribute('transform', `translate(${f1(hx)},${f1(hy)})`);
+    const sg = p.sag;
+    R.pouch.setAttribute('d', `M42,-318 C80,-314 118,-305 146,-300 C134,${f1(-294 + sg * .25)} 116,${f1(-284 + sg)} 88,${f1(-283 + sg)} C62,${f1(-282 + sg)} 40,${f1(-290 + sg * .6)} 25,-306 Z`);
+    R.pouchFish.setAttribute('opacity', (p.fish * .55).toFixed(2));
+    R.pouchFish.setAttribute('transform', `translate(${f1(86 - p.gulpShift * 40)},${f1(-293 + sg * .55)}) scale(${f1(1 - p.gulpShift * .5)}) rotate(-8)`);
+    R.eye.setAttribute('transform', `translate(40,-330) scale(1,${(1 - .9 * p.blink).toFixed(2)}) translate(-40,330)`);
+    R.bell.setAttribute('transform', `rotate(${f1(p.bell)},64.5,-189)`);
+  };
+  return R;
+}
+
+/* ------------------------------------------------------------------
+   Scene
+------------------------------------------------------------------- */
+const wrap = $('#wrap'), scene = $('#scene');
+const W = 1600, RX = 800, GY = 812;
+const defs = el('defs', {}, scene);
+function grad(id, stops, radial, attrs) {
+  const g = el(radial ? 'radialGradient' : 'linearGradient', Object.assign({ id }, attrs || (radial ? {} : { x1: 0, y1: 0, x2: 0, y2: 1 })), defs);
+  for (const [o, c, op] of stops) el('stop', { offset: o, 'stop-color': c, 'stop-opacity': op == null ? 1 : op }, g);
+}
+grad('g-sky', [[0, 'var(--sky1)'], [.6, 'var(--sky2)'], [1, 'var(--sky3)']]);
+grad('g-sea', [[0, 'var(--sea1)'], [1, 'var(--sea2)']]);
+grad('g-sunglow', [[0, 'var(--sunglow)', .75], [1, 'var(--sunglow)', 0]], true);
+grad('g-lamp', [[0, 'var(--lamp)', .8], [.3, 'var(--lamp)', .3], [1, 'var(--lamp)', 0]], true);
+grad('g-pool', [[0, 'var(--lamp)', .3], [1, 'var(--lamp)', 0]], true);
+grad('g-beam', [[0, 'var(--lamp)', .5], [1, 'var(--lamp)', 0]], false, { x1: 0, y1: 0, x2: 1, y2: 0 });
+
+el('rect', { x: -20, y: -20, width: W + 40, height: 560, fill: 'url(#g-sky)' }, scene);
+
+// stars
+const stars = el('g', { class: 'night-only' }, scene);
+for (let i = 0; i < 90; i++) {
+  const s = el('circle', { cx: rand(0, W).toFixed(0), cy: rand(8, 480).toFixed(0), r: rand(.6, 1.8).toFixed(1), fill: 'var(--star)' }, stars);
+  if (i % 3 === 0) { s.classList.add('tw'); s.style.animationDelay = (-rand(0, 3.2)).toFixed(2) + 's'; }
+}
+// sun by day, moon by night
+el('circle', { cx: 1240, cy: 180, r: 190, fill: 'url(#g-sunglow)' }, scene);
+el('circle', { cx: 1240, cy: 180, r: 44, fill: 'var(--sun)' }, scene);
+const craters = el('g', { class: 'night-only' }, scene);
+for (const [x, y, r] of [[1226, 168, 8], [1253, 193, 6], [1251, 163, 4], [1232, 199, 3.5]]) el('circle', { cx: x, cy: y, r, fill: 'var(--crater)' }, craters);
+
+// clouds
+const clouds = [];
+const cloudG = el('g', {}, scene);
+for (const [x, y, s] of [[120, 120, 1.1], [560, 210, .8], [980, 90, 1.3], [1500, 250, .7], [1900, 150, 1]]) {
+  const c = el('g', { opacity: .92 }, cloudG);
+  const inner = el('g', { transform: `scale(${s})` }, c);
+  for (const [cx, cy, r] of [[0, 0, 26], [30, -14, 34], [66, -4, 28], [92, 6, 18]]) el('circle', { cx, cy, r, fill: 'var(--cloud)' }, inner);
+  el('rect', { x: -20, y: 2, width: 128, height: 22, rx: 11, fill: 'var(--cloud)' }, inner);
+  clouds.push({ g: c, x, y });
+}
+
+// distant ridge (periodic over 1600)
+const ridge = el('g', {}, scene);
+{
+  let d = 'M0,522';
+  for (let x = 0; x <= 3200; x += 32) {
+    const k = TAU * x / 1600;
+    d += `L${x},${f1(506 - 12 * Math.sin(2 * k) - 7 * Math.sin(5 * k + 1) - 4 * Math.sin(11 * k + 2))}`;
+  }
+  el('path', { d: d + 'L3200,522Z', fill: 'var(--far2)' }, ridge);
+}
+// headland with lighthouse
+const head = el('g', {}, scene);
+el('path', { d: 'M0,522 C70,502 130,474 210,466 C300,458 340,432 420,430 C520,428 560,470 650,490 C720,504 800,514 900,522 Z', fill: 'var(--far)' }, head);
+const beamG = el('g', { transform: 'translate(420,362)' }, head);
+const lhBeam = el('path', { d: 'M0,0 L760,-46 L760,46 Z', fill: 'url(#g-beam)', class: 'glow' }, beamG);
+el('path', { d: 'M410,432 L414,370 L426,370 L430,432 Z', fill: 'var(--lh)' }, head);
+el('path', { d: 'M412.6,404 L427.4,404 L428.2,416 L411.8,416 Z M414.3,380 L425.7,380 L426.3,390 L413.7,390 Z', fill: 'var(--lhstripe)' }, head);
+el('rect', { x: 413, y: 356, width: 14, height: 14, fill: 'var(--lamp)' }, head);
+el('path', { d: 'M411,357 L420,348 L429,357 Z', fill: 'var(--lhstripe)' }, head);
+el('circle', { cx: 420, cy: 363, r: 34, fill: 'url(#g-lamp)', class: 'glow' }, head);
+
+// sea
+el('rect', { x: -20, y: 520, width: W + 40, height: 190, fill: 'url(#g-sea)' }, scene);
+el('line', { x1: 0, y1: 521, x2: W, y2: 521, stroke: 'var(--wave)', 'stroke-width': 1.5 }, scene);
+const glints = [];
+const glintG = el('g', {}, scene);
+for (let i = 0; i < 16; i++) {
+  const y = 528 + i * 9 + rand(-3, 3), w = 26 - i * 1.1 + rand(-6, 6);
+  glints.push(el('line', { x1: f1(1240 + rand(-30, 30) - w / 2), y1: f1(y), x2: f1(1240 + rand(-30, 30) + w / 2), y2: f1(y), stroke: 'var(--glint)', 'stroke-width': 1.6, 'stroke-linecap': 'round', opacity: .6 }, glintG));
+}
+// sailboat
+const boat = el('g', {}, scene);
+el('path', { d: 'M-26,0 L26,0 L18,9 L-18,9 Z', fill: 'var(--boat)' }, boat);
+el('path', { d: 'M0,-2 L0,-62', stroke: 'var(--rail)', 'stroke-width': 1.6 }, boat);
+el('path', { d: 'M2,-60 L30,-6 L2,-6 Z', fill: 'var(--sail)' }, boat);
+el('path', { d: 'M-2,-52 L-22,-6 L-2,-6 Z', fill: 'var(--sail)', opacity: .85 }, boat);
+// wave ticks
+const waveRows = [];
+const waveG = el('g', {}, scene);
+for (const [y, par, h, wmin, wmax, n, sw] of [[540, .08, 1.2, 8, 18, 14, 1.1], [566, .12, 1.8, 12, 24, 12, 1.4], [600, .17, 2.4, 16, 32, 10, 1.7], [640, .24, 3, 22, 40, 8, 2.1], [680, .32, 3.6, 28, 50, 6, 2.5]]) {
+  const arcs = [];
+  for (let i = 0; i < n; i++) arcs.push([rand(0, 400), rand(-6, 6), rand(wmin, wmax)]);
+  let d = '';
+  for (let k = 0; k < 5; k++) for (const [x, dy, w] of arcs) d += `M${f1(x + k * 400)},${f1(y + dy)}q${f1(w / 2)},${-h} ${f1(w)},0`;
+  waveRows.push({ g: el('path', { d, stroke: 'var(--wave)', 'stroke-width': sw, fill: 'none', 'stroke-linecap': 'round' }, waveG), par });
+}
+const splashG = el('g', {}, scene);
+
+// seawall, railing, lamps
+el('rect', { x: -20, y: 704, width: W + 40, height: 40, fill: 'var(--wall)' }, scene);
+el('line', { x1: -20, y1: 724, x2: W + 20, y2: 724, stroke: 'var(--wall2)', 'stroke-width': 1.5 }, scene);
+const joints = el('path', { stroke: 'var(--wall2)', 'stroke-width': 1.5, fill: 'none' }, scene);
+{ let d = ''; for (let x = 0; x <= 1800; x += 90) d += `M${x},706L${x},724M${x + 45},724L${x + 45},743`; joints.setAttribute('d', d); }
+el('rect', { x: -20, y: 695, width: W + 40, height: 11, fill: 'var(--walltop)' }, scene);
+const posts = el('path', { stroke: 'var(--rail)', 'stroke-width': 4, fill: 'none' }, scene);
+{ let d = ''; for (let x = 0; x <= 1700; x += 70) d += `M${x},652L${x},696`; posts.setAttribute('d', d); }
+el('line', { x1: -20, y1: 653, x2: W + 20, y2: 653, stroke: 'var(--rail)', 'stroke-width': 3.6 }, scene);
+el('line', { x1: -20, y1: 674, x2: W + 20, y2: 674, stroke: 'var(--rail)', 'stroke-width': 2.2 }, scene);
+const lamps = [];
+const lampG = el('g', {}, scene);
+for (let i = 0; i < 3; i++) {
+  const g = el('g', {}, lampG);
+  el('circle', { cx: 29, cy: 420, r: 110, fill: 'url(#g-lamp)', class: 'glow' }, g);
+  el('path', { d: 'M0,697 L0,432 C0,412 10,403 28,403', stroke: 'var(--rail)', 'stroke-width': 6, fill: 'none', 'stroke-linecap': 'round' }, g);
+  el('path', { d: 'M-5,697 L5,697 L4,680 L-4,680 Z', fill: 'var(--rail)' }, g);
+  el('path', { d: 'M17,402 L41,402 L36,413 L22,413 Z', fill: 'var(--rail)' }, g);
+  el('ellipse', { cx: 29, cy: 414, rx: 7, ry: 3, fill: 'var(--lamp)' }, g);
+  lamps.push({ g, x: i * 700 });
+}
+const gullG = el('g', {}, scene);
+
+// road
+el('rect', { x: -20, y: 743, width: W + 40, height: 160, fill: 'var(--road)' }, scene);
+el('rect', { x: -20, y: 743, width: W + 40, height: 5, fill: 'var(--curb)' }, scene);
+const specks = el('path', { fill: 'var(--road2)' }, scene);
+{
+  const s = []; for (let i = 0; i < 46; i++) s.push([rand(0, 400), rand(752, 870), rand(2, 7), rand(1, 2.4)]);
+  let d = ''; for (let k = 0; k < 5; k++) for (const [x, y, w, h] of s) d += `M${f1(x + k * 400)},${f1(y)}h${f1(w)}v${f1(h)}h${f1(-w)}Z`;
+  specks.setAttribute('d', d);
+}
+const dash = el('line', { x1: -20, y1: 772, x2: W + 20, y2: 772, stroke: 'var(--dash)', 'stroke-width': 5, 'stroke-dasharray': '60 70' }, scene);
+const pools = lamps.map(() => el('ellipse', { cx: 0, cy: 772, rx: 150, ry: 22, fill: 'url(#g-pool)', class: 'glow' }, scene));
+el('rect', { x: -20, y: 874, width: W + 40, height: 30, fill: 'var(--sand)' }, scene);
+el('rect', { x: -20, y: 871, width: W + 40, height: 4, fill: 'var(--curb)' }, scene);
+const pebbles = el('path', { fill: 'var(--wall2)' }, scene);
+{
+  const s = []; for (let i = 0; i < 26; i++) s.push([rand(0, 300), rand(880, 898), rand(1.5, 3.5)]);
+  let d = ''; for (let k = 0; k < 7; k++) for (const [x, y, r] of s) d += `M${f1(x + k * 300 - r)},${f1(y)}a${f1(r)},${f1(r * .7)} 0 1 0 ${f1(2 * r)},0a${f1(r)},${f1(r * .7)} 0 1 0 ${f1(-2 * r)},0Z`;
+  pebbles.setAttribute('d', d);
+}
+
+// rider, shadow, headlight beam
+const shadow = el('ellipse', { cx: RX, cy: GY + 2, rx: 128, ry: 7, fill: 'var(--shadow)' }, scene);
+const headBeam = el('path', { fill: 'url(#g-beam)', class: 'glow' }, scene);
+const riderG = el('g', {}, scene);
+const rider = buildRider(riderG, 'r');
+const fishG = el('g', {}, scene);
+const fxG = el('g', {}, scene);
+// foreground beach grass
+const tufts = [];
+const tuftG = el('g', {}, scene);
+for (const x of [140, 760, 1180, 1640]) {
+  const g = el('g', {}, tuftG);
+  const blades = el('path', { stroke: 'var(--grass)', 'stroke-width': 3.2, fill: 'none', 'stroke-linecap': 'round' }, g);
+  tufts.push({ g, blades, x, seed: rand(0, 6) });
+}
+const speedLines = [];
+for (let i = 0; i < 4; i++) speedLines.push(el('line', { stroke: 'var(--wave)', 'stroke-width': 2, 'stroke-linecap': 'round', opacity: 0 }, fxG));
+
+/* ------------------------------------------------------------------
+   State + simulation
+------------------------------------------------------------------- */
+const S = {
+  speed: 12, target: 12, off: 0, dist: 0, crank: .5, wheel: 0, t: 0,
+  hopY: 0, hopV: 0, tilt: 0, sag: 0, sagV: 0, headY: 0, headV: 0,
+  blinkT: 2.5, blinkA: 0, bellT: 9, catches: 0, paused: false, night: false,
+  nextFish: 2.6, nextGull: 5, pouch: 0, gulp: -1, gulpT: 0,
+};
+const fishes = [], gulls = [], pops = [];
+
+function fishEl() {
+  const g = el('g', {}, fishG);
+  el('path', { d: FISH, fill: 'var(--fish)' }, g);
+  el('path', { d: 'M15,0 C9,-8 -5,-8 -10,-2 C-2,-4 8,-3 15,0 Z', fill: 'var(--fish2)' }, g);
+  el('circle', { cx: 9, cy: -2, r: 1.5, fill: '#1b2226' }, g);
+  return g;
+}
+function spawnFish(progress) {
+  const high = Math.random() < .5;
+  const tx = RX + rand(80, 125);
+  const ty = GY + (high ? rand(-410, -385) : rand(-318, -292));
+  const x0 = RX + rand(380, 540), y0 = 640, g = 800;
+  const T = Math.sqrt(2 * (y0 - ty) / g);
+  const f = { x: x0, y: y0, vx: (tx - x0) / T, vy: -g * T, g, state: 'fly', el: fishEl(), age: 0, high };
+  if (progress) { const t = T * progress; f.x += f.vx * t; f.y += f.vy * t + g * t * t / 2; f.vy += g * t; }
+  else splash(x0, y0 + 12);
+  fishes.push(f);
+}
+function splash(x, y) {
+  const e = el('ellipse', { cx: x, cy: y, rx: 4, ry: 1.5, fill: 'none', stroke: 'var(--wave)', 'stroke-width': 2 }, splashG);
+  pops.push({ el: e, t: 0, life: .9, kind: 'splash', x, y });
+}
+function gullEl() {
+  const g = el('g', {}, gullG);
+  const stand = el('g', {}, g);
+  el('path', { d: 'M-2,-4 L-2,0 M3,-4 L3,0', stroke: '#e48b65', 'stroke-width': 1.6 }, stand);
+  const fly = el('g', { opacity: 0 }, g);
+  const wingFar = el('path', { fill: 'var(--gullwing)' }, fly);
+  el('ellipse', { cx: 0, cy: -12, rx: 15, ry: 8.5, fill: 'var(--gull)' }, g);
+  el('path', { d: 'M-14,-14 L-27,-10 L-14,-9 Z', fill: 'var(--gull)' }, g);
+  el('path', { d: 'M-13,-14 C-5,-20 8,-18 10,-12 C2,-9 -8,-8 -20,-9 Z', fill: 'var(--gullwing)' }, stand);
+  el('path', { d: 'M-20,-9 L-29,-7 L-15,-11 Z', fill: '#26292b' }, stand);
+  el('circle', { cx: 12, cy: -21, r: 6.5, fill: 'var(--gull)' }, g);
+  el('path', { d: 'M17,-22 L25,-20.5 L17,-18.5 Z', fill: '#f2c230' }, g);
+  el('circle', { cx: 14.3, cy: -22.6, r: 1.1, fill: '#1b2226' }, g);
+  const wingNear = el('path', { fill: 'var(--gullwing)' }, fly);
+  return { g, stand, fly, wingFar, wingNear };
+}
+function spawnGull(x) {
+  const parts = gullEl();
+  gulls.push(Object.assign(parts, { wx: S.off * .92 + x, x, y: 697, vx: 0, vy: 0, state: 'stand', flap: rand(0, 6), face: -1 }));
+}
+
+function hop() {
+  if (S.paused) return;
+  if (S.hopY === 0 && S.hopV === 0) { S.hopV = -620; S.headV += 60; S.sagV -= 60; }
+}
+let actx = null;
+function audio() {
+  try {
+    if (!actx) actx = new (window.AudioContext || window.webkitAudioContext)();
+    if (actx.state === 'suspended') actx.resume();
+    return actx;
+  } catch (e) { return null; }
+}
+function tone(ctx, t0, f, gain, decay, type) {
+  const o = ctx.createOscillator(), g = ctx.createGain();
+  o.type = type || 'sine'; o.frequency.setValueAtTime(f, t0);
+  g.gain.setValueAtTime(0, t0); g.gain.linearRampToValueAtTime(gain, t0 + .004);
+  g.gain.exponentialRampToValueAtTime(.0001, t0 + decay);
+  o.connect(g); g.connect(ctx.destination); o.start(t0); o.stop(t0 + decay + .05);
+  return o;
+}
+function ring() {
+  S.bellT = 0;
+  const ctx = audio();
+  if (ctx) {
+    const t = ctx.currentTime + .01;
+    for (const dt of [0, .17]) for (const [m, a, d] of [[1, .16, 1.3], [2.42, .06, .55], [3.96, .03, .3]]) tone(ctx, t + dt, 1980 * m, a, d);
+  }
+  for (const g of gulls) if (g.state === 'stand' && g.x > -40 && g.x < W + 40) takeOff(g);
+  for (let i = 0; i < 2; i++) {
+    const e = el('path', { fill: 'none', stroke: 'var(--title)', 'stroke-width': 2, 'stroke-linecap': 'round' }, fxG);
+    pops.push({ el: e, t: -i * .12, life: .7, kind: 'ring', i });
+  }
+}
+function blup() {
+  if (!actx) return;
+  const t = actx.currentTime + .01;
+  const o = tone(actx, t, 420, .14, .22, 'triangle');
+  o.frequency.exponentialRampToValueAtTime(900, t + .12);
+}
+function takeOff(g) {
+  if (g.state !== 'stand') return;
+  g.state = 'fly'; g.vx = rand(70, 150); g.vy = rand(-190, -130); g.face = 1;
+  g.stand.setAttribute('opacity', 0); g.fly.setAttribute('opacity', 1);
+}
+
+function step(dt) {
+  if (S.paused) dt = 0;
+  S.t += dt;
+  S.speed += (S.target - S.speed) * Math.min(1, dt * 2.2);
+  const v = S.speed / 3.6 / M_PER_UNIT;
+  S.off += v * dt; S.dist += S.speed / 3.6 * dt;
+  const omega = v / G.R;
+  S.omega = omega;
+  S.wheel += omega * dt; S.crank += omega / G.gear * dt;
+  const sp = clamp(S.speed / 24, 0, 1);
+
+  // hop + landing
+  if (S.hopY < 0 || S.hopV < 0) {
+    S.hopV += 1900 * dt; S.hopY += S.hopV * dt;
+    if (S.hopY >= 0) { S.hopY = 0; S.sagV += S.hopV * .16; S.headV += S.hopV * .08; S.hopV = 0; }
+  }
+  const tiltT = S.hopV < -200 ? -6 : S.hopY < 0 ? 2.5 : 0;
+  S.tilt += (tiltT - S.tilt) * Math.min(1, dt * 9);
+
+  // springs: pouch sag and head bob, driven by the pedal stroke and road buzz
+  const buzz = Math.sin(S.off * .045) * .6 + Math.sin(S.off * .13) * .3;
+  const drive = (Math.sin(S.crank * 2) * 22 + buzz * 30) * sp;
+  S.sagV += (-170 * S.sag - 6 * S.sagV + drive) * dt; S.sag += S.sagV * dt;
+  S.headV += (-140 * S.headY - 10 * S.headV + drive * .6) * dt; S.headY += S.headV * dt;
+
+  // blink
+  S.blinkT -= dt;
+  if (S.blinkT < 0) { S.blinkA = 1; S.blinkT = rand(2.2, 5.5); }
+  S.blinkA = Math.max(0, S.blinkA - dt * 7);
+  S.bellT += dt;
+
+  // fish
+  if (dt > 0) S.nextFish -= dt;
+  if (S.nextFish <= 0) { spawnFish(); S.nextFish = rand(2.2, 4.6); }
+  for (const f of fishes) {
+    f.age += dt;
+    if (f.state === 'fly') {
+      f.vy += f.g * dt; f.x += f.vx * dt; f.y += f.vy * dt;
+      const lx = f.x - RX, ly = f.y - (GY + S.hopY);
+      const inBill = lx > 38 && lx < 162 && ly > -346 + S.headY && ly < -268 + S.headY + S.sag;
+      const inHead = (lx - 30) ** 2 / 26 ** 2 + (ly + 326 - S.headY) ** 2 / 22 ** 2 < 1;
+      if (inBill || inHead) {
+        f.state = 'gone'; S.catches++; S.pouch = 1; S.gulp = -1; S.gulpT = 0; S.sagV += 120;
+        pops.push({ el: el('text', { x: RX + 95, y: GY + S.hopY - 360, fill: 'var(--title)', 'font-size': 30, 'font-weight': 700, 'text-anchor': 'middle', 'font-family': 'IBM Plex Mono, monospace' }, fxG), t: 0, life: 1, kind: 'plus', y: GY + S.hopY - 360 });
+        pops[pops.length - 1].el.textContent = '+1';
+        blup(); bumpFish();
+      } else if (f.y > GY + 6 && f.vy > 0) {
+        f.state = 'road'; f.y = GY + 6; f.vy = -rand(160, 240); f.bounces = 0;
+      }
+    } else if (f.state === 'road') {
+      f.vy += 1400 * dt; f.y += f.vy * dt; f.x -= v * dt;
+      if (f.y > GY + 6) { f.y = GY + 6; f.bounces++; f.vy = f.bounces < 3 ? -rand(80, 160) / f.bounces : 0; }
+      if (f.x < -60) f.state = 'gone';
+    }
+  }
+  for (let i = fishes.length - 1; i >= 0; i--) if (fishes[i].state === 'gone') { fishes[i].el.remove(); fishes.splice(i, 1); }
+
+  // swallowing: fish shows in the pouch, then a lump travels down the neck
+  if (S.pouch > 0) {
+    S.gulpT += dt;
+    if (S.gulpT > .75) { const k = (S.gulpT - .75) / .6; S.gulp = 1 - k; if (k >= 1) { S.pouch = 0; S.gulp = -1; } }
+  }
+
+  // gulls
+  if (dt > 0) S.nextGull -= dt;
+  if (S.nextGull <= 0 && gulls.length < 3) { spawnGull(W + rand(60, 260)); S.nextGull = rand(5, 10); }
+  for (const g of gulls) {
+    g.flap += dt * 16;
+    if (g.state === 'stand') {
+      g.x = g.wx - S.off * .92;
+      if (g.x - RX < 230 && g.x > RX - 60) takeOff(g);
+      if (g.x < -60) g.state = 'gone';
+    } else if (g.state === 'fly') {
+      g.vy -= 150 * dt; g.x += g.vx * dt; g.y += g.vy * dt;
+      if (g.y < -60 || g.x > W + 80) g.state = 'gone';
+    }
+  }
+  for (let i = gulls.length - 1; i >= 0; i--) if (gulls[i].state === 'gone') { gulls[i].g.remove(); gulls.splice(i, 1); }
+
+  for (const p of pops) p.t += dt;
+  for (let i = pops.length - 1; i >= 0; i--) if (pops[i].t > pops[i].life) { pops[i].el.remove(); pops.splice(i, 1); }
+}
+
+/* ------------------------------------------------------------------
+   Render
+------------------------------------------------------------------- */
+const hud = { speed: $('#v-speed'), cad: $('#v-cad'), dist: $('#v-dist'), unit: $('#v-unit'), fish: $('#v-fish') };
+const last = {};
+function setText(k, v) { if (last[k] !== v) { last[k] = v; hud[k].textContent = v; } }
+function bumpFish() { hud.fish.classList.remove('bump'); void hud.fish.offsetWidth; hud.fish.classList.add('bump'); }
+
+function render() {
+  const off = S.off, t = S.t, sp = clamp(S.speed / 24, 0, 1);
+  const tr = (e, x, y) => e.setAttribute('transform', `translate(${f1(x)},${f1(y || 0)})`);
+
+  for (const c of clouds) tr(c.g, mod(c.x - off * .03 - t * 7, 2300) - 300, c.y);
+  tr(ridge, -mod(off * .02, 1600));
+  tr(head, mod(1500 - off * .055, 3600) - 1000);
+  beamG.setAttribute('transform', `translate(420,362) scale(${(Math.cos(t * 1.1)).toFixed(3)},1)`);
+  lhBeam.style.opacity = `calc(var(--glow) * ${(.35 + .65 * Math.abs(Math.cos(t * 1.1))).toFixed(2)})`;
+  tr(boat, mod(260 - off * .1 + t * 9, 2600) - 300, 548 + Math.sin(t * 1.6) * 1.5);
+  for (const r of waveRows) tr(r.g, -mod(off * r.par + t * 14 * r.par, 400));
+  if (Math.random() < .3) { const gl = glints[(Math.random() * glints.length) | 0]; gl.setAttribute('opacity', rand(.15, .85).toFixed(2)); }
+  tr(joints, -mod(off * .92, 90));
+  tr(posts, -mod(off * .92, 70));
+  lamps.forEach((l, i) => { const x = mod(l.x - off * .92, 2100) - 150; tr(l.g, x); pools[i].setAttribute('cx', f1(x + 29)); });
+  tr(specks, -mod(off, 400));
+  dash.setAttribute('stroke-dashoffset', f1(mod(off, 130)));
+  tr(pebbles, -mod(off * 1.05, 300));
+  for (const tf of tufts) {
+    const x = mod(tf.x - off * 1.25, 2000) - 200;
+    tr(tf.g, x, 904);
+    const sw = Math.sin(t * 2 + tf.seed) * 3 - sp * 6;
+    let d = '';
+    for (const [dx, h, lean] of [[-10, 46, -9], [-4, 60, -3], [2, 54, 4], [8, 40, 10], [12, 30, 15]]) d += `M${dx},0q${f1(lean * .3)},${-h * .5} ${f1(lean + sw)},${-h}`;
+    tf.blades.setAttribute('d', d);
+  }
+
+  // rider
+  const hop = S.hopY;
+  riderG.setAttribute('transform', `translate(${RX},${f1(GY + hop)}) rotate(${f1(S.tilt)},0,-66)`);
+  const hs = clamp(1 + hop / 260, .5, 1);
+  shadow.setAttribute('rx', f1(128 * hs)); shadow.setAttribute('opacity', hs.toFixed(2));
+  const bx = RX + 92, by = GY + hop - 151;
+  headBeam.setAttribute('d', `M${bx},${f1(by - 4)} L${bx + 520},${f1(GY - 50)} L${bx + 560},${f1(GY + 40)} L${bx},${f1(by + 4)} Z`);
+  const gulpShift = S.gulp >= 0 ? 1 - S.gulp : 0;
+  rider.update({
+    crank: S.crank, wheel: S.wheel, omega: S.omega || 0, sp, t,
+    hx: 3 * sp, hy: S.headY, sag: 14 + S.sag + S.pouch * 9 * (1 - gulpShift),
+    fish: S.pouch * (S.gulp >= 0 ? S.gulp : 1), gulp: S.gulp, gulpShift,
+    blink: S.blinkA > .5 ? 1 : S.blinkA * 2,
+    bell: S.bellT < .5 ? Math.sin(S.bellT * 70) * 9 * (1 - S.bellT * 2) : 0,
+  });
+
+  // fish
+  for (const f of fishes) {
+    const a = f.state === 'fly' ? Math.atan2(f.vy, -f.vx) * DEG : Math.sin(t * 30 + f.x) * 25;
+    f.el.setAttribute('transform', `translate(${f1(f.x)},${f1(f.y)}) scale(-1,1) rotate(${f1(a)})`);
+  }
+  // gulls
+  for (const g of gulls) {
+    g.g.setAttribute('transform', `translate(${f1(g.x)},${f1(g.y)}) scale(${g.face},1)`);
+    if (g.state === 'fly') {
+      const k = Math.sin(g.flap);
+      g.wingNear.setAttribute('d', `M-6,-15 Q-2,${f1(-16 - 22 * k)} -24,${f1(-14 - 30 * k)} Q-6,${f1(-14 - 10 * k)} 7,-12 Z`);
+      g.wingFar.setAttribute('d', `M-2,-16 Q2,${f1(-18 - 18 * k)} -16,${f1(-16 - 26 * k)} Q-2,${f1(-16 - 8 * k)} 9,-14 Z`);
+    }
+  }
+  // speed lines
+  speedLines.forEach((l, i) => {
+    const o = clamp((S.speed - 17) / 9, 0, 1);
+    const y = GY + hop - 120 - i * 46, x = RX - 160 - (i % 2) * 30 - mod(t * 900 + i * 97, 120);
+    l.setAttribute('x1', f1(x)); l.setAttribute('x2', f1(x - 50 - i * 12)); l.setAttribute('y1', f1(y)); l.setAttribute('y2', f1(y));
+    l.setAttribute('opacity', (o * .7).toFixed(2));
+  });
+  // pops
+  for (const p of pops) {
+    const k = clamp(p.t / p.life, 0, 1);
+    if (p.kind === 'splash') { p.el.setAttribute('rx', f1(4 + k * 26)); p.el.setAttribute('ry', f1(1.5 + k * 5)); p.el.setAttribute('opacity', (1 - k).toFixed(2)); }
+    else if (p.kind === 'plus') { p.el.setAttribute('y', f1(p.y - k * 50)); p.el.setAttribute('opacity', (1 - k * k).toFixed(2)); }
+    else if (p.kind === 'ring') {
+      if (p.t < 0) { p.el.setAttribute('opacity', 0); continue; }
+      const r = 14 + k * 26, cx = RX + 66, cy = GY + hop - 198;
+      p.el.setAttribute('d', `M${f1(cx + r * .5)},${f1(cy - r * .87)} A${f1(r)},${f1(r)} 0 0 1 ${f1(cx + r * .87)},${f1(cy - r * .5)}`);
+      p.el.setAttribute('opacity', (1 - k).toFixed(2));
+    }
+  }
+
+  // cyclocomputer
+  const ms = S.speed / 3.6;
+  setText('speed', S.paused ? '0.0' : S.speed.toFixed(1));
+  setText('cad', S.paused ? '0' : String(Math.round(ms / (TAU * .34) / G.gear * 60)));
+  if (S.dist < 1000) { setText('dist', String(Math.floor(S.dist))); setText('unit', 'm'); }
+  else { setText('dist', (S.dist / 1000).toFixed(2)); setText('unit', 'km'); }
+  setText('fish', String(S.catches));
+}
+
+/* ------------------------------------------------------------------
+   Controls
+------------------------------------------------------------------- */
+const speedIn = $('#speed'), btnNight = $('#btn-night'), btnPause = $('#btn-pause');
+function setTarget(v) { S.target = clamp(Math.round(v), 3, 28); speedIn.value = S.target; }
+speedIn.addEventListener('input', () => { S.target = +speedIn.value; });
+$('#btn-bell').addEventListener('click', ring);
+$('#btn-hop').addEventListener('click', hop);
+function setNight(on) {
+  S.night = on; wrap.classList.toggle('night', on);
+  btnNight.setAttribute('aria-pressed', String(on));
+  btnNight.firstChild.nodeValue = on ? '白天 ' : '夜晚 ';
+}
+function setPaused(on) {
+  S.paused = on;
+  btnPause.setAttribute('aria-pressed', String(on));
+  btnPause.firstChild.nodeValue = on ? '继续 ' : '暂停 ';
+}
+btnNight.addEventListener('click', () => setNight(!S.night));
+btnPause.addEventListener('click', () => setPaused(!S.paused));
+scene.addEventListener('pointerdown', e => { if (e.button === 0) hop(); });
+
+function sceneInView() { const r = wrap.getBoundingClientRect(); return r.bottom > innerHeight * .25 && r.top < innerHeight * .75; }
+addEventListener('keydown', e => {
+  if (e.metaKey || e.ctrlKey || e.altKey) return;
+  const tg = e.target, onBtn = tg && tg.tagName === 'BUTTON', onInput = tg && /INPUT|TEXTAREA|SELECT/.test(tg.tagName);
+  const k = e.key;
+  if (k === ' ' && !onBtn && !onInput && sceneInView()) { e.preventDefault(); hop(); }
+  else if ((k === 'ArrowRight' || k === 'ArrowLeft') && !onInput && sceneInView()) { e.preventDefault(); setTarget(S.target + (k === 'ArrowRight' ? 2 : -2)); }
+  else if (onInput) return;
+  else if (k === 'b' || k === 'B') ring();
+  else if (k === 'n' || k === 'N') setNight(!S.night);
+  else if (k === 'p' || k === 'P') setPaused(!S.paused);
+});
+
+let onScreen = true;
+if ('IntersectionObserver' in window) new IntersectionObserver(es => { onScreen = es[0].isIntersecting; }).observe(wrap);
+let lastT = performance.now();
+function frame(now) {
+  const dt = Math.min(.05, (now - lastT) / 1000); lastT = now;
+  if (onScreen) { step(dt); render(); }
+  requestAnimationFrame(frame);
+}
+
+/* ------------------------------------------------------------------
+   Field-guide plate
+------------------------------------------------------------------- */
+function buildPlate() {
+  const svg = $('#plate');
+  el('line', { x1: -176, y1: 0.5, x2: 186, y2: 0.5, stroke: 'var(--plate-line)', 'stroke-width': 1 }, svg);
+  const pr = buildRider(el('g', {}, svg), 'p');
+  pr.update({ crank: .5, wheel: .3, omega: 0, sp: .45, t: .6, hx: 0, hy: 0, sag: 14, fish: 0, gulp: -1, gulpShift: 0, blink: 0, bell: 0 });
+  const ft = pr.footN;
+  const marks = [
+    [1, [90, -281], [104, -244]], [2, [152, -302], [168, -334]], [3, [42, -197], [24, -240]],
+    [4, [ft[0] + 16, ft[1] + 6], [ft[0] + 34, ft[1] + 30]], [5, [40, -90], [58, -66]],
+    [6, [-20, -52], [-42, -18]], [7, [64.5, -195], [84, -222]], [8, [91, -151], [120, -168]],
+  ];
+  const items = [...document.querySelectorAll('#parts li[data-i]')];
+  const mkEls = [];
+  const activate = i => {
+    mkEls.forEach(m => m.classList.toggle('on', m.dataset.i === String(i)));
+    items.forEach(li => li.classList.toggle('on', li.dataset.i === String(i)));
+  };
+  for (const [i, a, m] of marks) {
+    const g = el('g', { class: 'mk', tabindex: 0, role: 'button', 'data-i': i, 'aria-label': items[i - 1].querySelector('h3').textContent }, svg);
+    el('line', { x1: a[0], y1: a[1], x2: m[0], y2: m[1] }, g);
+    el('circle', { class: 'pin', cx: a[0], cy: a[1], r: 2.2 }, g);
+    el('circle', { class: 'dot', cx: m[0], cy: m[1], r: 9 }, g);
+    el('text', { x: m[0], y: m[1] + .5 }, g).textContent = i;
+    for (const ev of ['pointerenter', 'focus', 'click']) g.addEventListener(ev, () => activate(i));
+    mkEls.push(g);
+  }
+  for (const li of items) for (const ev of ['pointerenter', 'click']) li.addEventListener(ev, () => activate(li.dataset.i));
+  activate(1);
+}
+
+/* ------------------------------------------------------------------
+   Ruler chart (to scale, 0–4 m) + water bottles
+------------------------------------------------------------------- */
+function buildRuler() {
+  const rows = [
+    ['这辆自行车', '全长', 1.75, 'bike'],
+    ['白鹈鹕的体长', '最长的个体，跟车一样长', 1.75, ''],
+    ['白鹈鹕的翼展', '最大值，两辆车首尾相接还多一点', 3.6, ''],
+    ['车轮直径', '700C 轮圈加轮胎', .68, 'wheel'],
+    ['澳洲鹈鹕的喙', '现存鸟类里最长的喙', .5, ''],
+  ];
+  const box = $('#ruler-rows');
+  for (const [name, note, m, cls] of rows) {
+    const r = document.createElement('div'); r.className = 'row';
+    r.innerHTML = `<div class="lbl">${name}<small>${note}</small></div><div class="track"><div class="bar ${cls}" style="width:${(m / 4 * 100).toFixed(2)}%"></div></div><div class="val">${m.toFixed(2)} m</div>`;
+    box.appendChild(r);
+  }
+  const ax = document.createElement('div'); ax.className = 'axis';
+  ax.innerHTML = '<span></span><div class="ticks">' + [0, 1, 2, 3, 4].map(v => `<span style="left:${v * 25}%">${v} m</span>`).join('') + '</div><span></span>';
+  box.appendChild(ax);
+  // 11 L ÷ 0.75 L = 14.7 bottles
+  const bottles = $('#bottles');
+  for (let i = 0; i < 15; i++) {
+    const fill = i < 14 ? 1 : 11 / .75 - 14;
+    const s = document.createElementNS(NS, 'svg'); s.setAttribute('viewBox', '0 0 15 34');
+    el('path', { d: 'M5,1 h5 v3 h-5 Z', fill: 'var(--muted)' }, s);
+    el('path', { d: 'M3,5 h9 q2,0 2,3 v23 q0,2 -2,2 h-9 q-2,0 -2,-2 v-23 q0,-3 2,-3 Z', fill: 'none', stroke: 'var(--muted)', 'stroke-width': 1.2 }, s);
+    const h = 25 * fill;
+    el('rect', { x: 2.6, y: (31.4 - h).toFixed(2), width: 9.8, height: h.toFixed(2), rx: 1.2, fill: 'var(--sea)' }, s);
+    bottles.appendChild(s);
+  }
+}
+
+/* ------------------------------------------------------------------
+   Boot
+------------------------------------------------------------------- */
+function start(data) {
+  data = data || {};
+  if (data.dist) S.dist = data.dist;
+  if (data.catches) S.catches = data.catches;
+  if (data.target) setTarget(data.target);
+  const dark = ROOT_DARK();
+  setNight(data.night != null ? data.night : dark);
+  spawnGull(1260);
+  spawnFish(.62);
+  if (reduceMotion) setPaused(true);
+  step(0); render();
+  requestAnimationFrame(t => { lastT = t; requestAnimationFrame(frame); });
+}
+function ROOT_DARK() {
+  const th = document.documentElement.getAttribute('data-theme');
+  if (th === 'dark') return true;
+  if (th === 'light') return false;
+  return matchMedia('(prefers-color-scheme: dark)').matches;
+}
+
+buildPlate();
+buildRuler();
+window.claude?.hot?.snapshot?.(() => ({ dist: S.dist, catches: S.catches, night: S.night, target: S.target }));
+window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data ?? {});
+
+// for testing in a hidden pane
+window.PELICAN = { S, step(ms) { const n = Math.max(1, Math.round(ms / 16.7)); for (let i = 0; i < n; i++) step(1 / 60); render(); }, hop, ring, setNight, fishes, gulls };
+})();
+</script>

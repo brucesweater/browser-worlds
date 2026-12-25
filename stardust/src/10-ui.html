@@ -1,0 +1,57 @@
+<div id="stage"></div>
+<div id="vignette"></div>
+
+<header class="hud hud-tl">
+  <div class="wordmark">Stardust</div>
+  <div class="status" id="status"><span class="dot"></span><span id="statusText">warming up</span></div>
+</header>
+
+<nav class="hud hud-tr" aria-label="Controls">
+  <button class="key" id="btnShape" title="Next shape (Space)">Shape <span class="k">Space</span></button>
+  <button class="key" id="btnColor" title="Next color (C)">Color <span class="k">C</span></button>
+  <button class="key" id="btnNova" title="Supernova (B)">Nova <span class="k">B</span></button>
+  <button class="key" id="btnCam" title="Toggle camera">Camera</button>
+  <button class="key" id="btnFull" title="Fullscreen (F)">Full <span class="k">F</span></button>
+  <button class="key" id="btnHide" title="Hide interface (H)">Hide <span class="k">H</span></button>
+</nav>
+
+<div class="hud hud-bc" id="legend" aria-label="Gestures">
+  <div class="chip" data-g="open"><span class="ico">🖐</span><span class="lbl">Push</span></div>
+  <div class="chip" data-g="fist"><span class="ico">✊</span><span class="lbl">Pull</span></div>
+  <div class="chip" data-g="pinch"><span class="ico">🤏</span><span class="lbl">Grab · Rotate</span></div>
+  <div class="chip" data-g="point"><span class="ico">☝️</span><span class="lbl">Comet</span></div>
+  <div class="chip" data-g="victory"><span class="ico">✌️</span><span class="lbl">Next shape</span></div>
+  <div class="chip" data-g="thumbs"><span class="ico">👍</span><span class="lbl">Next color</span></div>
+  <div class="chip" data-g="zoom"><span class="ico">🖐🖐</span><span class="lbl">Zoom</span></div>
+  <div class="chip" data-g="nova"><span class="ico">✊✊</span><span class="lbl">Supernova</span></div>
+</div>
+
+<div id="camBox" hidden title="Click to shrink">
+  <video id="cam" playsinline muted autoplay></video>
+  <canvas id="camOverlay" width="320" height="240"></canvas>
+  <div class="tag" id="camTag">camera</div>
+</div>
+
+<div id="toast"><div class="big" id="toastBig"></div><div class="sub" id="toastSub"></div></div>
+
+<div id="intro">
+  <div class="card">
+    <h1>Stardust</h1>
+    <p class="lede">A quarter-million stars in a box of light. <b>Your hands</b> push, pull, grab and detonate them. No keyboard needed.</p>
+    <div class="actions">
+      <button class="btn primary" id="startCam">Start with camera</button>
+      <button class="btn" id="startMouse">Use mouse instead</button>
+    </div>
+    <p class="fine" id="introNote">Hand tracking runs inside your browser with MediaPipe. The video never leaves this device.</p>
+    <div class="cheats">
+      <div class="cheat"><span class="ico">🖐</span><div class="t"><b>Open hand</b><span>wind that blows stars away</span></div></div>
+      <div class="cheat"><span class="ico">✊</span><div class="t"><b>Fist</b><span>gravity well with a swirl</span></div></div>
+      <div class="cheat"><span class="ico">🤏</span><div class="t"><b>Pinch &amp; drag</b><span>grab the whole cloud and rotate it</span></div></div>
+      <div class="cheat"><span class="ico">☝️</span><div class="t"><b>Point</b><span>a comet follows your fingertip</span></div></div>
+      <div class="cheat"><span class="ico">✌️</span><div class="t"><b>Peace</b><span>next shape</span></div></div>
+      <div class="cheat"><span class="ico">👍</span><div class="t"><b>Thumbs up</b><span>next color</span></div></div>
+      <div class="cheat"><span class="ico">🖐🖐</span><div class="t"><b>Two open hands</b><span>spread apart to zoom</span></div></div>
+      <div class="cheat"><span class="ico">✊✊</span><div class="t"><b>Two fists</b><span>supernova</span></div></div>
+    </div>
+  </div>
+</div>

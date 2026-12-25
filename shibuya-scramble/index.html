@@ -1,0 +1,1612 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Shibuya Scramble</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=DotGothic16&family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap">
+<style>
+/* ---------------------------------------------------------------
+   Tokens. The page is deliberately single-theme: a night city seen
+   through dark glass. The HUD accents borrow Tokyo's signal colours
+   (the "blue" walk lamp is really teal).
+   --------------------------------------------------------------- */
+:root{
+  --ink:#070b1c;
+  --glass:rgba(12,16,36,.54);
+  --line:rgba(186,204,255,.18);
+  --line-strong:rgba(186,204,255,.36);
+  --text:#eef1ff;
+  --muted:#9aa4cc;
+  --walk:#35e3c9;
+  --stop:#ff4b5e;
+  --ui:"Zen Kaku Gothic New","Hiragino Sans","Yu Gothic",system-ui,sans-serif;
+  --display:"Dela Gothic One","Hiragino Sans","Yu Gothic",system-ui,sans-serif;
+  --dot:"DotGothic16",ui-monospace,"SF Mono",Menlo,monospace;
+  color-scheme:dark;
+}
+html,body{height:100%;margin:0;background:var(--ink);color:var(--text);font-family:var(--ui);overflow:hidden;-webkit-font-smoothing:antialiased}
+#stage{position:fixed;inset:0}
+#stage canvas{display:block;width:100%;height:100%;touch-action:none;outline:none}
+.glass{background:var(--glass);border:1px solid var(--line);border-radius:14px;
+  backdrop-filter:blur(14px) saturate(140%);-webkit-backdrop-filter:blur(14px) saturate(140%);
+  box-shadow:0 12px 40px rgba(0,0,0,.35),inset 0 1px 0 rgba(255,255,255,.06)}
+
+/* ---------- HUD: signal lamp + phase + countdown ---------- */
+#hud{position:fixed;z-index:5;left:calc(16px + env(safe-area-inset-left,0px));top:calc(16px + env(safe-area-inset-top,0px));
+  display:grid;grid-template-columns:auto 1fr auto;column-gap:14px;row-gap:10px;align-items:center;padding:12px 16px 12px 12px;min-width:260px;box-sizing:border-box}
+#hud .lamp{grid-row:1 / 3;width:50px;height:62px;border-radius:9px;background:#04060d;border:1px solid var(--line);display:grid;place-items:center}
+#hud .lamp svg{width:30px;height:44px;grid-area:1/1}
+.fig-stop{color:var(--stop);filter:drop-shadow(0 0 6px var(--stop))}
+.fig-walk{color:var(--walk);filter:drop-shadow(0 0 6px var(--walk))}
+#hud[data-phase="veh"] .fig-walk,#hud[data-phase="scr"] .fig-stop{visibility:hidden}
+#hud.blink .fig-walk{animation:blink .5s steps(2,jump-none) infinite}
+@keyframes blink{50%{opacity:.12}}
+.phase{font-family:var(--display);font-size:22px;line-height:1;letter-spacing:.01em}
+.phase-sub{font-size:12px;color:var(--muted);margin-top:6px;letter-spacing:.02em;white-space:nowrap}
+.count{font-family:var(--dot);font-size:42px;line-height:1;font-variant-numeric:tabular-nums;min-width:2ch;text-align:right;color:var(--stop);text-shadow:0 0 14px currentColor}
+#hud[data-phase="scr"] .count{color:var(--walk)}
+.bars{grid-column:2 / 4;display:grid;grid-template-columns:repeat(10,1fr);gap:4px;color:var(--stop)}
+#hud[data-phase="scr"] .bars{color:var(--walk)}
+.bars i{height:6px;border-radius:2px;background:rgba(255,255,255,.08);transition:background .25s}
+.bars i.on{background:currentColor;box-shadow:0 0 8px currentColor}
+
+/* ---------- Control panel ---------- */
+#panel{position:fixed;z-index:5;right:calc(16px + env(safe-area-inset-right,0px));bottom:calc(16px + env(safe-area-inset-bottom,0px));
+  width:300px;box-sizing:border-box;padding:14px;display:flex;flex-direction:column;gap:14px}
+.panel-head{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.brand{font-family:var(--display);font-size:16px;letter-spacing:.04em}
+.brand small{font-family:var(--ui);font-size:10.5px;color:var(--muted);margin-left:8px;letter-spacing:.16em;text-transform:uppercase;font-weight:500}
+.panel-body{display:flex;flex-direction:column;gap:14px}
+#panel.collapsed .panel-body{display:none}
+.lbl{font-size:10.5px;letter-spacing:.16em;text-transform:uppercase;color:var(--muted);margin-bottom:7px;font-weight:500;display:flex;justify-content:space-between}
+.lbl output{font-family:var(--dot);letter-spacing:.04em;color:var(--text);font-size:13px;text-transform:none}
+button{font:inherit;color:inherit}
+.btn{appearance:none;border:1px solid var(--line);background:rgba(255,255,255,.04);border-radius:9px;padding:9px 10px;font-size:13px;cursor:pointer;
+  display:flex;align-items:center;justify-content:space-between;gap:6px;transition:background .2s,border-color .2s,color .2s;min-height:38px}
+.btn:hover{background:rgba(255,255,255,.09);border-color:var(--line-strong)}
+.btn[aria-pressed="true"],.btn[aria-checked="true"]{background:rgba(53,227,201,.14);border-color:rgba(53,227,201,.6);color:#dffaf5}
+.btn:focus-visible,input:focus-visible{outline:2px solid var(--walk);outline-offset:2px}
+.btn kbd{font-family:var(--dot);font-size:11px;color:var(--muted);border:1px solid var(--line);border-radius:4px;padding:0 5px;line-height:16px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.switch .knob{width:30px;height:16px;border-radius:9px;background:rgba(255,255,255,.14);position:relative;flex:none;transition:background .2s}
+.switch .knob::after{content:"";position:absolute;top:2px;left:2px;width:12px;height:12px;border-radius:50%;background:#fff;transition:transform .2s}
+.switch[aria-checked="true"] .knob{background:var(--walk)}
+.switch[aria-checked="true"] .knob::after{transform:translateX(14px)}
+#panelToggle{padding:4px 10px;min-height:30px;font-size:12px}
+input[type=range]{width:100%;margin:0;appearance:none;-webkit-appearance:none;background:transparent;height:22px;cursor:pointer}
+input[type=range]::-webkit-slider-runnable-track{height:4px;border-radius:2px;background:linear-gradient(90deg,var(--walk) var(--fill,70%),rgba(255,255,255,.14) var(--fill,70%))}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:16px;height:16px;border-radius:50%;background:#fff;margin-top:-6px;box-shadow:0 0 0 4px rgba(53,227,201,.3)}
+input[type=range]::-moz-range-track{height:4px;border-radius:2px;background:rgba(255,255,255,.14)}
+input[type=range]::-moz-range-progress{height:4px;border-radius:2px;background:var(--walk)}
+input[type=range]::-moz-range-thumb{width:16px;height:16px;border:0;border-radius:50%;background:#fff}
+.hint{font-size:11px;color:var(--muted);line-height:1.5}
+
+/* ---------- Title overlay ---------- */
+#title{position:fixed;inset:0;z-index:10;display:grid;place-content:center;text-align:center;pointer-events:none;padding-inline:16px;
+  background:radial-gradient(ellipse at center,rgba(7,11,28,.25),rgba(7,11,28,.9));animation:titleOut 1.6s ease 2.6s forwards}
+#title.hold{animation:none}
+#title .jp{font-family:var(--display);font-size:clamp(13px,2.2vw,20px);letter-spacing:.42em;color:var(--walk);text-shadow:0 0 18px rgba(53,227,201,.6)}
+#title h1{font-family:var(--display);font-weight:400;font-size:clamp(40px,9vw,112px);margin:.14em 0 .18em;line-height:.95;text-wrap:balance;text-shadow:0 0 34px rgba(255,75,94,.35)}
+#title .coord{font-family:var(--dot);font-size:14px;color:var(--muted);letter-spacing:.14em}
+@keyframes titleOut{to{opacity:0;visibility:hidden}}
+
+@media (max-width:640px){
+  #hud{right:calc(16px + env(safe-area-inset-right,0px));min-width:0;padding:10px 12px 10px 10px;column-gap:10px}
+  #hud .lamp{width:42px;height:52px}
+  #hud .lamp svg{width:24px;height:36px}
+  .phase{font-size:18px}
+  .count{font-size:34px}
+  #panel{left:calc(16px + env(safe-area-inset-left,0px));width:auto;padding:12px}
+}
+@media (prefers-reduced-motion:reduce){
+  #title{animation-duration:.01s;animation-delay:1.5s}
+  #hud.blink .fig-walk{animation:none}
+}
+</style>
+
+<div id="stage"></div>
+
+<div id="hud" class="glass" data-phase="veh">
+  <div class="lamp" aria-hidden="true">
+    <svg class="fig-stop" viewBox="0 0 24 34" fill="currentColor"><circle cx="12" cy="5" r="3.3"/><path d="M8.4 10h7.2a1.7 1.7 0 0 1 1.7 1.7v9.6h-2.1V31a1.4 1.4 0 0 1-2.8 0v-8.4h-.8V31a1.4 1.4 0 0 1-2.8 0v-9.7H6.7v-9.6A1.7 1.7 0 0 1 8.4 10z"/></svg>
+    <svg class="fig-walk" viewBox="0 0 24 34" fill="currentColor"><circle cx="14" cy="5.2" r="3.3"/><path d="M11 10.2l3.9-.3 3.2 5.4 3.2 1.7-1 1.8-3.9-1.8-1.2-1.9-1 5 3.5 3.8 1.2 7.8h-2.6l-1.2-6.5-3.5-3-1.9 4.4-4.3 5.2-1.8-1.6 3.9-5 2.2-8.2-2.1 1.4-.9 3.9H4.8l1.3-5.3z"/></svg>
+  </div>
+  <div aria-live="polite">
+    <div class="phase" id="phaseLabel">Vehicles</div>
+    <div class="phase-sub" id="phaseSub">East–West green</div>
+  </div>
+  <div class="count" id="countdown">12</div>
+  <div class="bars" id="bars" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+</div>
+
+<section id="panel" class="glass" aria-label="Scene controls">
+  <div class="panel-head">
+    <div class="brand">渋谷<small>Controls</small></div>
+    <button class="btn" id="panelToggle" aria-expanded="true" aria-controls="panelBody">Hide</button>
+  </div>
+  <div class="panel-body" id="panelBody">
+    <div>
+      <div class="lbl">View</div>
+      <div class="grid2" id="views">
+        <button class="btn" data-view="overview" aria-pressed="false">Overview<kbd>1</kbd></button>
+        <button class="btn" data-view="cafe" aria-pressed="false">Cafe Window<kbd>2</kbd></button>
+        <button class="btn" data-view="street" aria-pressed="false">Street Level<kbd>3</kbd></button>
+        <button class="btn" data-view="free" aria-pressed="false">Free Orbit<kbd>4</kbd></button>
+      </div>
+    </div>
+    <div class="grid2">
+      <div>
+        <div class="lbl">Time</div>
+        <button class="btn" id="btnDay" title="Toggle day / night" style="width:100%">Night<kbd>N</kbd></button>
+      </div>
+      <div>
+        <div class="lbl">Weather</div>
+        <button class="btn switch" id="btnRain" role="switch" aria-checked="false" style="width:100%">Rain<span class="knob"></span></button>
+      </div>
+    </div>
+    <div>
+      <label class="lbl" for="density">Crowd <output id="densityOut" for="density">380</output></label>
+      <input type="range" id="density" min="100" max="500" step="10" value="380">
+    </div>
+    <button class="btn" id="btnPause" aria-pressed="false">Pause<kbd>Space</kbd></button>
+    <div class="hint">Drag to orbit · scroll or pinch to zoom. Touching the scene ends the opening fly-around.</div>
+  </div>
+</section>
+
+<div id="title" class="hold">
+  <div class="jp">渋谷スクランブル交差点</div>
+  <h1>Shibuya Scramble</h1>
+  <div class="coord" id="titleCoord">35.6595° N · 139.7005° E</div>
+</div>
+
+<script>
+  // If the ES modules never arrive (offline, blocked CDN), say so instead of showing a blank night.
+  setTimeout(function(){ if(!window.__sceneReady){ var c=document.getElementById('titleCoord'); if(c) c.textContent='Could not load Three.js from cdn.jsdelivr.net — check your connection and reload.'; } }, 9000);
+</script>
+
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+} }
+</script>
+
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+
+/* =====================================================================
+   0. CONFIG & HELPERS
+   World units are metres. +X = east, -Z = north, Y = up.
+   The intersection box spans ±ROAD on both axes; the four corner
+   sidewalk blocks are everything with |x| > ROAD and |z| > ROAD.
+   ===================================================================== */
+const CFG = {
+  ROAD: 11,           // half-width of both roads
+  CURB: 0.15,         // sidewalk height
+  CW_W: 5,            // crosswalk band width
+  CW_C: 14.5,         // distance of each straight crosswalk's centreline from the origin
+  STOP: 18.5,         // stop-line distance for approaches that have a crosswalk
+  VEH_T: 40,          // vehicle phase length (s)
+  SCR_T: 25,          // scramble phase length (s)
+  BLINK_T: 6,         // last seconds of the scramble when the walk lamp flashes
+  MAX_PEDS: 500,
+  MAX_CARS: 48,
+  TRAIN_EVERY: 30,    // a train passes every ~30 s
+  VIADUCT_Z: 64,
+};
+const CYCLE = CFG.VEH_T + CFG.SCR_T;
+const LOW = matchMedia('(pointer: coarse)').matches || Math.min(innerWidth, innerHeight) < 700;
+
+// Global, UI-driven state. dayMix / wet are smoothed 0..1 blends the renderer eases toward.
+const S = { paused:false, time:0, night:true, rain:false, dayMix:0, wet:0, density: LOW ? 300 : 380 };
+
+// Seeded RNG so the city is identical on every load.
+function mulberry32(a){ return function(){ a|=0; a=a+0x6D2B79F5|0; let t=Math.imul(a^a>>>15,1|a); t=t+Math.imul(t^t>>>7,61|t)^t; return ((t^t>>>14)>>>0)/4294967296; }; }
+const rand = mulberry32(35659);
+const rr = (a,b) => a + (b-a)*rand();
+const pick = arr => arr[Math.floor(rand()*arr.length)];
+const lerp = THREE.MathUtils.lerp, clamp = THREE.MathUtils.clamp;
+const onSidewalk = (x,z) => Math.abs(x) > CFG.ROAD && Math.abs(z) > CFG.ROAD;
+
+function canvasTexture(w, h, draw, srgb = true){
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  draw(c.getContext('2d'), w, h);
+  const t = new THREE.CanvasTexture(c);
+  if (srgb) t.colorSpace = THREE.SRGBColorSpace;
+  t.userData.canvas = c; t.userData.draw = draw;
+  return t;
+}
+
+/* =====================================================================
+   1. RENDERER · SCENE · CAMERA
+   ===================================================================== */
+const renderer = new THREE.WebGLRenderer({ antialias:false, powerPreference:'high-performance' });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setSize(innerWidth, innerHeight);
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.05;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+document.getElementById('stage').appendChild(renderer.domElement);
+const MAX_ANISO = renderer.capabilities.getMaxAnisotropy();
+
+const scene = new THREE.Scene();
+scene.fog = new THREE.FogExp2(0x0c1128, 0.0032);
+
+const camera = new THREE.PerspectiveCamera(innerWidth < innerHeight ? 62 : 48, innerWidth/innerHeight, 0.3, 1500);
+camera.position.set(80, 42, 80);
+
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.target.set(0, 3, 0);
+controls.enableDamping = true;
+controls.dampingFactor = 0.08;
+controls.maxPolarAngle = Math.PI * 0.495;   // never dip below the street
+controls.minDistance = 2;
+controls.maxDistance = 380;
+controls.touches = { ONE: THREE.TOUCH.ROTATE, TWO: THREE.TOUCH.DOLLY_PAN };
+controls.enabled = false;                   // the opening fly-around owns the camera first
+
+/* =====================================================================
+   2. SKY · ENVIRONMENT MAPS · LIGHTS
+   ===================================================================== */
+const SKY_VS = /* glsl */`
+  varying vec3 vDir;
+  void main(){ vDir = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`;
+const SKY_FS = /* glsl */`
+  uniform float uDay, uRain;
+  varying vec3 vDir;
+  float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+  void main(){
+    float h = clamp(vDir.y, -0.2, 1.0);
+    // night: deep indigo overhead, a purple-orange city glow near the horizon
+    vec3 night = mix(vec3(0.15,0.09,0.24), vec3(0.008,0.016,0.05), smoothstep(0.0, 0.45, h));
+    night += vec3(0.38,0.15,0.2) * exp(-max(h, 0.0) * 14.0) * 0.55;
+    vec3 day = mix(vec3(0.78,0.87,0.95), vec3(0.16,0.4,0.82), smoothstep(0.0, 0.6, h));
+    vec3 c = mix(night, day, uDay);
+    float g = dot(c, vec3(0.3, 0.5, 0.2));
+    c = mix(c, vec3(g) * vec3(0.9, 0.95, 1.05) * (0.75 + 0.35 * uDay), uRain * 0.75);
+    // a handful of stars (it is Tokyo — not many)
+    vec2 sp = floor(vDir.xz / (vDir.y + 0.35) * 170.0);
+    c += step(0.9975, hash(sp)) * smoothstep(0.2, 0.55, h) * (1.0 - uDay) * (1.0 - uRain) * 0.7;
+    gl_FragColor = vec4(c, 1.0);
+    #include <tonemapping_fragment>
+    #include <colorspace_fragment>
+  }`;
+const skyMat = new THREE.ShaderMaterial({
+  uniforms: { uDay:{ value:0 }, uRain:{ value:0 } },
+  vertexShader: SKY_VS, fragmentShader: SKY_FS, side: THREE.BackSide, depthWrite: false,
+});
+const sky = new THREE.Mesh(new THREE.SphereGeometry(1000, 32, 16), skyMat);
+sky.renderOrder = -1;
+scene.add(sky);
+
+// Pre-filtered environment maps give the wet road and glass something to reflect:
+// neon smears at night, a soft sky by day. Built once from tiny throwaway scenes.
+const pmrem = new THREE.PMREMGenerator(renderer);
+function makeEnvironment(day){
+  const s = new THREE.Scene();
+  const m = skyMat.clone(); m.uniforms.uDay.value = day ? 1 : 0;
+  s.add(new THREE.Mesh(new THREE.SphereGeometry(50, 32, 16), m));
+  const cols = day ? [0x8a8f99, 0x9aa0a8, 0x6f7680, 0xb0b4ba] : [0xff2f8f, 0x21e6ff, 0xffb23f, 0x7b5cff, 0x35e3c9, 0xffffff];
+  for (let i = 0; i < 26; i++){
+    const a = i / 26 * Math.PI * 2 + rr(-0.1, 0.1), w = rr(4, 10), h = rr(3, 14);
+    const mat = new THREE.MeshBasicMaterial({ color: pick(cols), side: THREE.DoubleSide });
+    if (!day) mat.color.multiplyScalar(rr(0.8, 2.2));
+    const p = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat);
+    p.position.set(Math.cos(a) * 40, h / 2 - 3 + rr(0, 7), Math.sin(a) * 40);
+    p.lookAt(0, p.position.y, 0);
+    s.add(p);
+  }
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(200, 200).rotateX(-Math.PI/2), new THREE.MeshBasicMaterial({ color: day ? 0x3a3c40 : 0x040509 }));
+  ground.position.y = -4; s.add(ground);
+  const tex = pmrem.fromScene(s, 0.035).texture;
+  s.traverse(o => { o.geometry?.dispose(); o.material?.dispose(); });
+  return tex;
+}
+const ENV = { night: makeEnvironment(false), day: makeEnvironment(true) };
+scene.environment = ENV.night;
+
+const hemi = new THREE.HemisphereLight(0x33427a, 0x0a0a14, 0.55);
+scene.add(hemi);
+// One directional light plays the moon at night and the sun by day; it is the only shadow caster.
+const sun = new THREE.DirectionalLight(0x9fb4ff, 0.35);
+sun.position.set(-90, 150, 70);
+sun.castShadow = true;
+sun.shadow.mapSize.set(LOW ? 1024 : 2048, LOW ? 1024 : 2048);
+Object.assign(sun.shadow.camera, { left:-120, right:120, top:120, bottom:-120, near:20, far:420 });
+sun.shadow.bias = -0.0004;
+sun.shadow.normalBias = 0.05;
+scene.add(sun, sun.target);
+
+/* =====================================================================
+   3. GROUND · SIDEWALKS · ROAD MARKINGS
+   ===================================================================== */
+// Asphalt grain (colour) and a puddle map (roughness). Puddles are the dark blobs:
+// multiplied into the roughness they become mirror-smooth when the road is wet.
+const asphaltTex = canvasTexture(512, 512, (g, w, h) => {
+  g.fillStyle = '#2b2d33'; g.fillRect(0, 0, w, h);
+  for (let i = 0; i < 14000; i++){
+    const v = 30 + Math.floor(rand() * 34);
+    g.fillStyle = `rgb(${v},${v},${v + 4})`;
+    g.fillRect(rand() * w, rand() * h, 1 + rand() * 2, 1 + rand() * 2);
+  }
+});
+asphaltTex.wrapS = asphaltTex.wrapT = THREE.RepeatWrapping;
+asphaltTex.repeat.set(60, 60);
+asphaltTex.anisotropy = MAX_ANISO;
+
+const puddleTex = canvasTexture(512, 512, (g, w, h) => {
+  g.fillStyle = 'rgb(236,236,236)'; g.fillRect(0, 0, w, h);
+  for (let i = 0; i < 26; i++){
+    const x = rand() * w, y = rand() * h, r = 18 + rand() * 60;
+    for (const [ox, oy] of [[0,0],[w,0],[-w,0],[0,h],[0,-h]]){        // draw wrapped copies so the tile is seamless
+      const gr = g.createRadialGradient(x+ox, y+oy, 0, x+ox, y+oy, r);
+      gr.addColorStop(0, 'rgb(14,14,14)'); gr.addColorStop(0.55, 'rgb(40,40,40)'); gr.addColorStop(1, 'rgba(236,236,236,0)');
+      g.fillStyle = gr;
+      g.save(); g.translate(x+ox, y+oy); g.scale(1, 0.45 + rand() * 0.5); g.translate(-(x+ox), -(y+oy));
+      g.beginPath(); g.arc(x+ox, y+oy, r, 0, Math.PI * 2); g.fill(); g.restore();
+    }
+  }
+}, false);
+puddleTex.wrapS = puddleTex.wrapT = THREE.RepeatWrapping;
+puddleTex.repeat.set(36, 36);
+
+const roadMat = new THREE.MeshStandardMaterial({ map: asphaltTex, roughnessMap: puddleTex, roughness: 1, metalness: 0.02, envMapIntensity: 0.25 });
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(900, 900).rotateX(-Math.PI / 2), roadMat);
+ground.receiveShadow = true;
+scene.add(ground);
+
+// Sidewalk blocks: one raised slab per corner, merged, with world-space UVs so the tiles stay square.
+const tileTex = canvasTexture(256, 256, (g, w, h) => {
+  g.fillStyle = '#7a7d86'; g.fillRect(0, 0, w, h);
+  for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++){
+    const v = 112 + Math.floor(rand() * 22);
+    g.fillStyle = `rgb(${v},${v},${v + 6})`; g.fillRect(i * 64 + 2, j * 64 + 2, 60, 60);
+  }
+});
+tileTex.wrapS = tileTex.wrapT = THREE.RepeatWrapping;
+tileTex.anisotropy = MAX_ANISO;
+{
+  const R = CFG.ROAD, E = 320, geos = [];
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]){
+    const g = new THREE.BoxGeometry(E - R, CFG.CURB, E - R);
+    g.translate(sx * (R + E) / 2, CFG.CURB / 2, sz * (R + E) / 2);
+    geos.push(g);
+  }
+  const g = mergeGeometries(geos);
+  const p = g.attributes.position, n = g.attributes.normal, uv = g.attributes.uv;
+  for (let i = 0; i < p.count; i++){
+    if (Math.abs(n.getY(i)) > 0.5) uv.setXY(i, p.getX(i) / 2, p.getZ(i) / 2);
+    else uv.setXY(i, (Math.abs(n.getX(i)) > 0.5 ? p.getZ(i) : p.getX(i)) / 2, p.getY(i) / 2);
+  }
+  var sidewalkMat = new THREE.MeshStandardMaterial({ map: tileTex, roughness: 0.85, metalness: 0.0, envMapIntensity: 0.3 });
+  const sidewalks = new THREE.Mesh(g, sidewalkMat);
+  sidewalks.receiveShadow = true;
+  scene.add(sidewalks);
+}
+
+/* Crosswalk definitions — shared by the markings, the pedestrian signals and the crowd.
+   Corners: 0 NE(+x,-z) · 1 NW(-x,-z) · 2 SW(-x,+z) · 3 SE(+x,+z).
+   a / b are the kerb entry points at each end; lat is the unit axis across the band.
+   The south arm (station side) has no straight crosswalk: 3 straight + 2 diagonals = 5. */
+const CORNERS = [[1,-1], [-1,-1], [-1,1], [1,1]];
+const CW = [
+  { name:'north', ca:0, cb:1, a:[ 12.3,-14.5], b:[-12.3,-14.5], lat:[0,1], diag:false },
+  { name:'east',  ca:0, cb:3, a:[ 14.5,-12.3], b:[ 14.5, 12.3], lat:[1,0], diag:false },
+  { name:'west',  ca:1, cb:2, a:[-14.5,-12.3], b:[-14.5, 12.3], lat:[1,0], diag:false },
+  { name:'diagNE-SW', ca:0, cb:2, a:[ 11.9,-11.9], b:[-11.9, 11.9], lat:[Math.SQRT1_2, Math.SQRT1_2], diag:true },
+  { name:'diagNW-SE', ca:1, cb:3, a:[-11.9,-11.9], b:[ 11.9, 11.9], lat:[Math.SQRT1_2,-Math.SQRT1_2], diag:true },
+];
+for (const c of CW){
+  const dx = c.a[0] - c.b[0], dz = c.a[1] - c.b[1], L = Math.hypot(dx, dz);
+  c.outA = [dx / L, dz / L];     // from end a, "back onto the sidewalk"
+  c.outB = [-dx / L, -dz / L];
+  c.len = L;
+}
+
+// All paint (zebra stripes, stop lines, lane lines, yellow tactile paving) is one InstancedMesh.
+{
+  const WHITE = new THREE.Color(0xdadce2), YELLOW = new THREE.Color(0xd9a82b), TACTILE = new THREE.Color(0xe0b400);
+  const marks = [];
+  const M = (x, z, sx, sz, rot = 0, c = WHITE, y = 0.012) => marks.push({ x, z, sx, sz, rot, c, y });
+  const R = CFG.ROAD, W = CFG.CW_W, C = CFG.CW_C;
+
+  // Straight crosswalks: 0.45 m bars with 0.45 m gaps, long side along the traffic.
+  for (let t = -10.35; t <= 10.4; t += 0.9){
+    M(t, -C, 0.45, W);            // north arm (people walk along x)
+    M( C, t, W, 0.45);            // east arm (people walk along z)
+    M(-C, t, W, 0.45);            // west arm
+  }
+  // Diagonals, corner apex to corner apex. They overlap in the middle, just like the real thing.
+  const DL = Math.hypot(2 * R, 2 * R);
+  for (let t = 1.6; t < DL - 1.5; t += 0.9){
+    const u = t / DL;
+    M( R - 2 * R * u, -R + 2 * R * u, 0.45, W,  Math.PI / 4, WHITE, 0.014);   // NE → SW
+    M(-R + 2 * R * u, -R + 2 * R * u, 0.45, W, -Math.PI / 4, WHITE, 0.016);   // NW → SE
+  }
+  // Stop lines (Japan drives on the left).
+  M(5.6, -CFG.STOP, 10.6, 0.45);          // southbound, north arm
+  M(CFG.STOP, 5.6, 0.45, 10.6);           // westbound, east arm
+  M(-CFG.STOP, -5.6, 0.45, 10.6);         // eastbound, west arm
+  M(-5.6, 13, 10.6, 0.45);                // northbound, south arm (no crosswalk)
+  // Centre lines (yellow = no overtaking), edge lines, dashed lane dividers.
+  const arms = [ { ax:'z', s:-1, from:17.5 }, { ax:'z', s:1, from:11.5 }, { ax:'x', s:1, from:17.5 }, { ax:'x', s:-1, from:17.5 } ];
+  for (const a of arms){
+    const len = 220 - a.from, mid = a.s * (a.from + len / 2);
+    const line = (off, width, col) => a.ax === 'z' ? M(off, mid, width, len, 0, col) : M(mid, off, len, width, 0, col);
+    line(-0.2, 0.15, YELLOW); line(0.2, 0.15, YELLOW);
+    line(-10.4, 0.2, WHITE);  line(10.4, 0.2, WHITE);
+    for (let d = a.from + 4; d < 220; d += 8){
+      const p = a.s * (d + 1.5);
+      for (const off of [-3.75, 3.75]) a.ax === 'z' ? M(off, p, 0.15, 3) : M(p, off, 3, 0.15);
+    }
+  }
+  // Yellow tactile paving where each crosswalk meets the kerb.
+  const TY = CFG.CURB + 0.006;
+  for (const s of [-1, 1]){
+    M(s * 11.7, -C, 0.6, 4, 0, TACTILE, TY);   // north crosswalk ends
+    M(C, s * 11.7, 4, 0.6, 0, TACTILE, TY);    // east
+    M(-C, s * 11.7, 4, 0.6, 0, TACTILE, TY);   // west
+  }
+  for (const [sx, sz] of CORNERS) M(sx * 12.3, sz * 12.3, 1.2, 1.2, Math.PI / 4, TACTILE, TY);
+
+  const geo = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
+  var markMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.65, metalness: 0, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+  const mesh = new THREE.InstancedMesh(geo, markMat, marks.length);
+  const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0);
+  marks.forEach((k, i) => {
+    q.setFromAxisAngle(up, k.rot);
+    m4.compose(new THREE.Vector3(k.x, k.y, k.z), q, new THREE.Vector3(k.sx, 1, k.sz));
+    mesh.setMatrixAt(i, m4); mesh.setColorAt(i, k.c);
+  });
+  mesh.receiveShadow = true;
+  scene.add(mesh);
+}
+
+// Soft additive light pools (streetlights, headlights, screen glow on wet asphalt).
+const glowTex = canvasTexture(128, 128, (g, w, h) => {
+  const gr = g.createRadialGradient(w/2, h/2, 0, w/2, h/2, w/2);
+  gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.35, 'rgba(255,255,255,.45)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = gr; g.fillRect(0, 0, w, h);
+});
+const POOLS = [];   // filled by the streetlight section, turned into one InstancedMesh there
+
+/* =====================================================================
+   4. CITY — merged low-poly buildings with procedural window grids
+   Every building is baked into ONE geometry drawn with ONE material.
+   A small shader patch draws the windows from world position, so there
+   are no window meshes at all. Per-vertex attribute aB = (u, seed, style, top):
+     u     – horizontal coordinate along the facade (m)
+     seed  – per-building random seed (which windows are lit)
+     style – 0 office · 1 glass curtain wall · 2 shops · 3 plain (no windows)
+     top   – roof height, so the parapet band stays dark
+   ===================================================================== */
+const bldGeos = [], signGeos = [], neonGeos = [];
+const FOOTPRINTS = [];   // placed footprints, so the random fill never overlaps a landmark
+const AVIATION = [];     // red rooftop beacons on tall buildings
+const BLD_COLORS  = ['#8b8f98','#a7a39a','#6f747e','#b9b5ad','#5e636d','#9aa1ab','#c4c0b8','#7b7466','#8f8577'];
+const SHOP_COLORS = ['#c9c2b6','#9c948a','#6e6a70','#b7a58e','#d8d4cc','#7e8792','#a38f86'];
+const NEON = [[2.6,0.35,1.2],[0.3,2.2,2.6],[2.8,1.6,0.3],[1.9,0.5,2.8],[0.4,2.6,1.1],[2.8,2.6,2.4],[2.8,0.3,0.3]];
+
+function withColor(geo, rgb){
+  const n = geo.attributes.position.count, col = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) col.set(rgb, i * 3);
+  geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  return geo;
+}
+function tagBuilding(geo, seed, style, top, color, cyl){
+  const p = geo.attributes.position, n = geo.attributes.normal, N = p.count;
+  const aB = new Float32Array(N * 4);
+  for (let i = 0; i < N; i++){
+    const x = p.getX(i), z = p.getZ(i);
+    const u = cyl ? Math.atan2(z - cyl.z, x - cyl.x) * cyl.r : (Math.abs(n.getX(i)) > 0.5 ? z : x);
+    aB.set([u, seed, style, top], i * 4);
+  }
+  geo.setAttribute('aB', new THREE.BufferAttribute(aB, 4));
+  const c = new THREE.Color(color);
+  bldGeos.push(withColor(geo, [c.r, c.g, c.b]));
+}
+function free(x, z, w, d, m = 1.5){
+  for (const f of FOOTPRINTS) if (Math.abs(x - f.x) < (w + f.w) / 2 + m && Math.abs(z - f.z) < (d + f.d) / 2 + m) return false;
+  return true;
+}
+function box(x, z, w, d, h, o = {}){
+  const base = o.base ?? CFG.CURB, style = o.style ?? 0, top = base + h;
+  const g = new THREE.BoxGeometry(w, h, d); g.translate(x, base + h / 2, z);
+  tagBuilding(g, o.seed ?? rand() * 97, style, top, o.color ?? pick(BLD_COLORS));
+  if (o.solid !== false) FOOTPRINTS.push({ x, z, w, d });
+  if (o.roof !== false && style !== 3){
+    for (let i = Math.floor(rand() * 3); i > 0; i--){          // rooftop AC units / water tanks
+      const bw = rr(1.5, Math.max(1.6, Math.min(5, w * 0.35))), bd = rr(1.5, Math.max(1.6, Math.min(5, d * 0.35)));
+      box(x + rr(-w/2 + bw/2 + 0.5, w/2 - bw/2 - 0.5), z + rr(-d/2 + bd/2 + 0.5, d/2 - bd/2 - 0.5), bw, bd, rr(1, 3),
+          { base: top, style: 3, color: pick(['#4a4d55','#5b5f68','#3c3f46']), solid: false, roof: false });
+    }
+    if (top > 45) for (const [sx, sz] of [[1, 1], [-1, -1]]) AVIATION.push(new THREE.Vector3(x + sx * (w/2 - 0.6), top + 0.5, z + sz * (d/2 - 0.6)));
+  }
+}
+function cylinder(x, z, r, h, o = {}){
+  const base = o.base ?? CFG.CURB;
+  const g = new THREE.CylinderGeometry(r, r, h, 48, 1); g.translate(x, base + h / 2, z);
+  tagBuilding(g, o.seed ?? rand() * 97, o.style ?? 0, base + h, o.color ?? '#b8bcc4', { x, z, r });
+  if (o.solid !== false) FOOTPRINTS.push({ x, z, w: 2 * r, d: 2 * r });
+}
+function neonBox(x, y, z, w, h, d, rgb){ neonGeos.push(withColor(new THREE.BoxGeometry(w, h, d).translate(x, y, z), rgb)); }
+// A quad textured with one column of the vertical-sign atlas (8 columns).
+function signQuad(w, h, cell, rgb, rotY, x, y, z){
+  const g = new THREE.PlaneGeometry(w, h), uv = g.attributes.uv;
+  for (let i = 0; i < uv.count; i++) uv.setX(i, (cell + uv.getX(i)) / 8);
+  g.rotateY(rotY).translate(x, y, z);
+  signGeos.push(withColor(g, rgb));
+}
+
+const bldUniforms = { uNight: { value: 1 }, uTime: { value: 0 } };
+const bldMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.78, metalness: 0.12, envMapIntensity: 0.25 });
+bldMat.onBeforeCompile = (sh) => {
+  Object.assign(sh.uniforms, bldUniforms);
+  sh.vertexShader = sh.vertexShader
+    .replace('#include <common>', '#include <common>\nattribute vec4 aB;\nvarying vec4 vB;\nvarying vec3 vWP;\nvarying vec3 vWN;')
+    .replace('#include <begin_vertex>', '#include <begin_vertex>\nvB = aB; vWP = position; vWN = normal;');
+  sh.fragmentShader = sh.fragmentShader
+    .replace('#include <common>', `#include <common>
+      uniform float uNight, uTime;
+      varying vec4 vB; varying vec3 vWP; varying vec3 vWN;
+      float bh(vec2 p){ return fract(sin(dot(p, vec2(41.3, 289.1))) * 45758.5453); }`)
+    .replace('#include <color_fragment>', `#include <color_fragment>
+      float style = vB.z;
+      float isGlass = step(0.5, style) * step(style, 1.5);
+      float wall = 1.0 - step(0.5, abs(vWN.y));
+      float hasWin = wall * step(style, 2.5) * step(4.0, vWP.y) * step(vWP.y, vB.w - 1.2);
+      vec2 sp = style < 0.5 ? vec2(2.4, 3.4) : (style < 1.5 ? vec2(1.6, 4.2) : vec2(3.0, 3.3));
+      vec2 cell = vec2(vB.x / sp.x, (vWP.y - 4.0) / sp.y);
+      vec2 cf = fract(cell), cid = floor(cell);
+      vec2 fr = isGlass > 0.5 ? vec2(0.07, 0.09) : vec2(0.2, 0.24);
+      float win = hasWin * step(fr.x, cf.x) * step(cf.x, 1.0 - fr.x) * step(fr.y, cf.y) * step(cf.y, 1.0 - fr.y);
+      float h1 = bh(cid + vB.y * 13.7);
+      float litR = style > 1.5 ? 0.7 : (isGlass > 0.5 ? 0.55 : 0.46);
+      float lit = step(1.0 - litR, fract(h1 + floor(uTime / 45.0 + h1 * 9.0) * 0.618));   // lights slowly switch on/off
+      float h2 = fract(h1 * 7.31);
+      vec3 wc = h2 < 0.5 ? vec3(1.0, 0.76, 0.5) : (h2 < 0.85 ? vec3(0.75, 0.86, 1.0) : vec3(0.55, 1.0, 0.86));
+      wc = mix(wc, vec3(0.62, 0.82, 1.0), isGlass * 0.6);
+      vec3 winEm = wc * lit * win * (0.45 + 0.9 * fract(h1 * 53.1));
+      // ground-floor shopfronts, mullions every 3.2 m
+      float shop = wall * step(style, 2.5) * step(0.5, vWP.y) * step(vWP.y, 3.7) * step(0.08, fract(vB.x / 3.2));
+      vec3 shopEm = shop * mix(vec3(1.0, 0.84, 0.62), vec3(1.0, 0.6, 0.78), step(0.72, bh(vec2(floor(vB.x / 6.4), vB.y))));
+      float glassy = max(win, shop);
+      diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.035, 0.05, 0.075), glassy * 0.85);`)
+    .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+      roughnessFactor = mix(roughnessFactor, 0.1, glassy);`)
+    .replace('#include <metalnessmap_fragment>', `#include <metalnessmap_fragment>
+      metalnessFactor = mix(metalnessFactor, 0.65, win * isGlass);`)
+    .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+      totalEmissiveRadiance += winEm * uNight * 0.9 + shopEm * (0.2 + 0.7 * uNight);`);
+};
+bldMat.customProgramCacheKey = () => 'bld-windows';
+
+/* ---- Landmarks ------------------------------------------------------ */
+// NW: glass-fronted corner building. The "Cafe Window" view looks out from its corner.
+box(-33, -33, 26, 26, 40, { style: 1, color: '#5a6a80' });
+box(-33, -33, 20, 20, 6, { base: 40.15, style: 3, color: '#3a4150', solid: false, roof: false });
+// NE: the cylindrical corner building with a drum on top
+cylinder(31, -31, 11, 42, { style: 2, color: '#c3c7ce' });
+cylinder(31, -31, 7.5, 5, { base: 42.15, style: 3, color: '#8d929b', solid: false });
+neonGeos.push(withColor(new THREE.TorusGeometry(11.15, 0.14, 6, 72).rotateX(Math.PI / 2).translate(31, 42.1, -31), [2.6, 0.5, 1.4]));
+neonGeos.push(withColor(new THREE.TorusGeometry(11.12, 0.1, 6, 72).rotateX(Math.PI / 2).translate(31, 4.1, -31), [2.4, 2.0, 1.5]));
+signQuad(2.4, 9.6, 0, [2.8, 2.6, 2.4], -Math.PI / 4, 31 - 11.4 * Math.SQRT1_2, 21, -31 + 11.4 * Math.SQRT1_2);
+// NE, set back: tall office carrying screen #2
+box(28, -68, 18, 22, 64, { style: 0, color: '#6f747e' });
+// SE: corner block carrying screen #3
+box(31, 31, 24, 22, 34, { style: 0, color: '#8f8577' });
+// SW: the station building, long and low beside the viaduct
+box(-51, 48.5, 64, 17, 16, { style: 0, color: '#7c8088' });
+// Behind the station: the tall glass tower, with lit edges and a crown
+{
+  const tx = -38, tz = 104, half = 18, H = 172;
+  box(tx, tz, 2 * half, 2 * half, H, { style: 1, color: '#4f6178' });
+  box(tx, tz, 26, 26, 14, { base: H + CFG.CURB, style: 3, color: '#2e3a4a', solid: false, roof: false });
+  for (const [sx, sz] of [[1,1],[1,-1],[-1,1],[-1,-1]]) neonBox(tx + sx * (half + 0.05), CFG.CURB + H / 2, tz + sz * (half + 0.05), 0.3, H, 0.3, [0.8, 1.3, 1.9]);
+  const cy = H + CFG.CURB + 14;
+  neonBox(tx, cy, tz - 13.05, 26.2, 0.25, 0.25, [2.2, 2.6, 2.8]); neonBox(tx, cy, tz + 13.05, 26.2, 0.25, 0.25, [2.2, 2.6, 2.8]);
+  neonBox(tx - 13.05, cy, tz, 0.25, 0.25, 26.2, [2.2, 2.6, 2.8]); neonBox(tx + 13.05, cy, tz, 0.25, 0.25, 26.2, [2.2, 2.6, 2.8]);
+}
+
+/* ---- Billboard screens: data + dark frames (the shader lives in §5) ---- */
+// rotY: 0 faces +z, π faces -z, -π/2 faces -x. y is the screen centre.
+const SCREENS = [
+  { x: -33,   y: 26, z: -19.8, w: 20, h: 11.25, rotY: 0,            mode: 0 },   // NW glass building, south face
+  { x:  28,   y: 46, z: -56.8, w: 15, h: 8.4,   rotY: 0,            mode: 1 },   // NE tall office, south face
+  { x:  18.8, y: 21, z:  31,   w: 16, h: 9,     rotY: -Math.PI / 2, mode: 2 },   // SE corner block, west face
+  { x: -51,   y: 10, z:  39.8, w: 22, h: 6.5,   rotY: Math.PI,      mode: 3 },   // station, north face
+];
+for (const s of SCREENS){
+  const nx = Math.round(Math.sin(s.rotY)), nz = Math.round(Math.cos(s.rotY));
+  if (nx === 0) box(s.x, s.z - nz * 0.3, s.w + 0.8, 0.5, s.h + 0.8, { base: s.y - s.h / 2 - 0.4, style: 3, color: '#15171c', solid: false, roof: false });
+  else          box(s.x - nx * 0.3, s.z, 0.5, s.w + 0.8, s.h + 0.8, { base: s.y - s.h / 2 - 0.4, style: 3, color: '#15171c', solid: false, roof: false });
+}
+
+/* ---- Rows of narrow mid-rise shops with projecting vertical signs ---- */
+function shopRow({ axis, from, to, front, face, hMin = 12, hMax = 30 }){
+  let p = from; const dir = Math.sign(to - from);
+  while ((to - p) * dir > 5){
+    const w = rr(6, 11.5), d = rr(12, 18), h = rr(hMin, hMax);
+    const c = p + dir * w / 2, back = front - face * d / 2;
+    const [x, z, bw, bd] = axis === 'x' ? [c, back, w - 0.35, d] : [back, c, d, w - 0.35];
+    if (free(x, z, bw, bd, 0.1)){
+      box(x, z, bw, bd, h, { style: 2, color: pick(SHOP_COLORS) });
+      const along = rr(-w / 4, w / 4);
+      const fx = axis === 'x' ? c + along : front + face * 1.0;
+      const fz = axis === 'x' ? front + face * 1.0 : c + along;
+      if (rand() < 0.8 && h > 11) signQuad(1.3, 5.2, Math.floor(rand() * 8), pick(NEON), axis === 'x' ? Math.PI / 2 : 0, fx, rr(6.8, Math.min(h - 3, 14)), fz);
+      if (rand() < 0.45){
+        const y = rr(4.2, Math.min(h - 1, 12)), col = pick(NEON);
+        if (axis === 'x') neonBox(c, y, front + face * 0.12, w * 0.8, 0.12, 0.12, col);
+        else              neonBox(front + face * 0.12, y, c, 0.12, 0.12, w * 0.8, col);
+      }
+    }
+    p += dir * w;
+  }
+}
+shopRow({ axis: 'x', from:  45, to:  160, front:  19, face: -1 });   // SE block, east arm
+shopRow({ axis: 'x', from:  44, to:  160, front: -19, face:  1 });   // NE block, east arm
+shopRow({ axis: 'x', from: -48, to: -160, front: -19, face:  1 });   // NW block, west arm
+shopRow({ axis: 'x', from: -19, to: -160, front:  19, face: -1, hMin: 10, hMax: 24 });   // SW block, west arm
+shopRow({ axis: 'z', from: -48, to: -160, front: -19, face:  1 });   // NW block, north arm
+shopRow({ axis: 'z', from: -44, to: -160, front:  19, face: -1 });   // NE block, north arm
+shopRow({ axis: 'z', from:  44, to:   57, front:  19, face: -1 });   // SE block, south arm
+shopRow({ axis: 'z', from:  74, to:  160, front:  19, face: -1 });   // beyond the viaduct
+shopRow({ axis: 'z', from:  74, to:  160, front: -19, face:  1 });
+
+/* ---- Train viaduct (the train itself is in §7) ---------------------- */
+{
+  const VZ = CFG.VIADUCT_Z, D = { style: 3, solid: false, roof: false };
+  box(0, VZ, 700, 12, 1.6, { ...D, base: 7.4, color: '#6a6d74' });                    // deck, top at y = 9
+  box(0, VZ - 5.8, 700, 0.4, 1.3, { ...D, base: 9, color: '#7a7d84' });               // parapets
+  box(0, VZ + 5.8, 700, 0.4, 1.3, { ...D, base: 9, color: '#7a7d84' });
+  for (const tz of [VZ - 2.5, VZ + 2.5]) for (const o of [-0.75, 0.75]) box(0, tz + o, 700, 0.12, 0.14, { ...D, base: 9, color: '#2a2b2e' });
+  for (let x = -330; x <= 330; x += 22) if (Math.abs(x) > 15) box(x, VZ, 2.2, 7, 7.4 - CFG.CURB, { ...D, color: '#5d6068' });
+  FOOTPRINTS.push({ x: 0, z: VZ, w: 700, d: 14 });
+  neonBox(0, 7.32, VZ - 6.05, 700, 0.1, 0.1, [0.3, 0.9, 2.6]);                        // blue strip under the deck edge
+}
+
+/* ---- Random skyline fill further out --------------------------------- */
+for (let i = 0, placed = 0; i < 400 && placed < 130; i++){
+  const ang = rand() * Math.PI * 2, dist = rr(55, 290);
+  const x = Math.cos(ang) * dist, z = Math.sin(ang) * dist, w = rr(14, 32), d = rr(14, 32);
+  if (Math.abs(x) < w / 2 + 20 || Math.abs(z) < d / 2 + 20) continue;       // keep the four arms and sidewalks clear
+  if (!free(x, z, w, d, 2.5)) continue;
+  const h = dist < 110 ? rr(16, 45) : rr(20, 42) + (dist > 140 ? rr(0, 85) : rr(0, 30));
+  box(x, z, w, d, h, { style: rand() < 0.22 ? 1 : 0 });
+  placed++;
+}
+
+/* ---- Bake everything into single draw calls ------------------------- */
+const city = new THREE.Mesh(mergeGeometries(bldGeos), bldMat);
+city.castShadow = city.receiveShadow = true;
+scene.add(city);
+bldGeos.forEach(g => g.dispose());
+
+// Vertical sign atlas: 8 columns of invented, generic shop words (izakaya, karaoke, ramen, …).
+const SIGN_WORDS = ['居酒屋', 'カラオケ', 'ラーメン', '薬局', '書店', '喫茶', 'ゲーム', '寿司'];
+const signTex = canvasTexture(1024, 512, (g, w, h) => {
+  g.fillStyle = '#07070c'; g.fillRect(0, 0, w, h);
+  g.textAlign = 'center'; g.textBaseline = 'middle';
+  SIGN_WORDS.forEach((word, i) => {
+    const x0 = i * 128, chars = [...word], fs = Math.min(92, 440 / chars.length);
+    g.strokeStyle = '#fff'; g.lineWidth = 5; g.strokeRect(x0 + 10, 10, 108, 492);
+    g.fillStyle = '#fff'; g.font = `${fs}px "Dela Gothic One", "Hiragino Sans", sans-serif`;
+    chars.forEach((ch, k) => {
+      const y = 256 + (k - (chars.length - 1) / 2) * fs * 1.04;
+      if (ch === 'ー'){ g.save(); g.translate(x0 + 64, y); g.rotate(Math.PI / 2); g.fillText(ch, 0, 0); g.restore(); }   // vertical long-vowel mark
+      else g.fillText(ch, x0 + 64, y);
+    });
+  });
+});
+signTex.anisotropy = MAX_ANISO;
+const signMat = new THREE.MeshBasicMaterial({ map: signTex, vertexColors: true, side: THREE.DoubleSide });
+scene.add(new THREE.Mesh(mergeGeometries(signGeos), signMat));
+const neonMat = new THREE.MeshBasicMaterial({ vertexColors: true });
+scene.add(new THREE.Mesh(mergeGeometries(neonGeos), neonMat));
+
+const beaconMat = new THREE.MeshBasicMaterial({ color: 0xff2020 });
+const beacons = new THREE.InstancedMesh(new THREE.SphereGeometry(0.45, 8, 6), beaconMat, AVIATION.length);
+AVIATION.forEach((p, i) => beacons.setMatrixAt(i, new THREE.Matrix4().makeTranslation(p.x, p.y, p.z)));
+scene.add(beacons);
+
+/* =====================================================================
+   5. GIANT SCREENS — animated shader content (all signage invented)
+   Each screen cycles through four "ads" every 9 s. When the scramble
+   starts, every screen syncs to the same zebra-stripe takeover.
+   ===================================================================== */
+const TICKER = [
+  'スクランブル交差点 ◆ SCRAMBLE NIGHT ◆ ',
+  '新発売 ネオンソーダ ◆ NEON SODA ◆ ',
+  '今夜限定 ◆ 夜空カフェ ◆ OPEN 24H ◆ ',
+  '雨の日も楽しもう ◆ RAINY DAY ◆ ',
+  'キラメキ堂 ◆ 新作入荷 ◆ KIRAMEKI ◆ ',
+  'ミライへ ◆ 2026 ◆ 夜の街 ◆ ',
+  'ようこそ ◆ WELCOME ◆ 歓迎 ◆ ',
+  '¥1,980 ◆ 本日限り ◆ SALE ◆ ',
+];
+// 8 rows × 128 px. Each row repeats its phrase and is stretched to exactly 2048 px so it scrolls seamlessly.
+const textTex = canvasTexture(2048, 1024, (g, w) => {
+  g.clearRect(0, 0, w, 1024);
+  g.fillStyle = '#fff'; g.textBaseline = 'middle';
+  g.font = '92px "Dela Gothic One", "Hiragino Sans", sans-serif';
+  TICKER.forEach((phrase, r) => {
+    const pw = g.measureText(phrase).width, n = Math.max(1, Math.round(w / pw));
+    g.save(); g.translate(0, r * 128 + 68); g.scale(w / (n * pw), 1);
+    for (let k = 0; k < n; k++) g.fillText(phrase, k * pw, 0);
+    g.restore();
+  });
+});
+textTex.generateMipmaps = false;           // mip selection would seam where the scroll wraps
+textTex.minFilter = THREE.LinearFilter;
+
+const SCREEN_VS = /* glsl */`varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`;
+const SCREEN_FS = /* glsl */`
+  uniform float uTime, uMode, uSeed, uSync, uBright, uAspect;
+  uniform sampler2D uText;
+  varying vec2 vUv;
+  vec3 pal(float t){ return 0.5 + 0.5 * cos(6.28318 * (t + vec3(0.0, 0.33, 0.67))); }
+  // one row of the text atlas, placed at height y0..y0+hgt, scrolling horizontally
+  float band(vec2 uv, float row, float y0, float hgt, float speed){
+    float ly = (uv.y - y0) / hgt;
+    if (ly < 0.0 || ly > 1.0) return 0.0;
+    float u = fract(uv.x * uAspect / (16.0 * hgt) + uTime * speed);
+    return texture2D(uText, vec2(u, 1.0 - (row + 1.0 - ly) / 8.0)).a;
+  }
+  vec3 adGradient(vec2 uv, float t){
+    vec3 c = pal(uv.x * 0.5 + uv.y * 0.25 - t * 0.1 + uSeed) * (0.35 + 0.65 * uv.y);
+    c = mix(c, vec3(1.0), band(uv, mod(floor(uSeed * 9.0), 8.0), 0.34, 0.42, 0.05));
+    c = mix(c, vec3(0.02, 0.02, 0.05), step(uv.y, 0.2));
+    return mix(c, vec3(1.0, 0.95, 0.6), band(uv, mod(floor(uSeed * 9.0) + 1.0, 8.0), 0.04, 0.13, -0.12));
+  }
+  vec3 adShapes(vec2 uv, float t){
+    vec2 p = vec2((uv.x - 0.5) * uAspect, uv.y - 0.5);
+    vec3 c = vec3(0.02, 0.015, 0.06);
+    for (int i = 0; i < 6; i++){
+      float fi = float(i);
+      vec2 o = vec2(sin(t * (0.5 + fi * 0.13) + fi * 2.1) * uAspect * 0.38, cos(t * (0.7 + fi * 0.11) + fi) * 0.32);
+      c += pal(fi * 0.17 + t * 0.05 + uSeed) * smoothstep(0.22 + 0.05 * sin(t + fi), 0.0, length(p - o)) * 1.2;
+    }
+    return mix(c, vec3(1.0), band(uv, mod(floor(uSeed * 9.0) + 2.0, 8.0), 0.78, 0.16, 0.07));
+  }
+  vec3 adBars(vec2 uv, float t){
+    float n = 28.0, id = floor(uv.x * n), fx = fract(uv.x * n);
+    float hgt = 0.25 + 0.6 * abs(sin(t * (1.3 + fract(id * 0.37) * 2.0) + id * 0.7)) * (0.6 + 0.4 * sin(t * 0.9 + id * 0.2));
+    float bar = step(0.12, fx) * step(fx, 0.88) * step(uv.y, hgt) * step(0.22, uv.y);
+    vec3 c = mix(vec3(0.03, 0.02, 0.08), pal(uv.y * 0.6 + id * 0.02 + t * 0.08 + uSeed), bar);
+    c *= mix(1.0, step(0.25, fract(uv.y * 30.0)), bar);
+    return mix(c, vec3(1.0, 0.9, 0.95), band(uv, mod(floor(uSeed * 9.0) + 4.0, 8.0), 0.03, 0.17, 0.09));
+  }
+  vec3 adRings(vec2 uv, float t){
+    vec2 p = vec2((uv.x - 0.5) * uAspect, uv.y - 0.5);
+    float r = length(p), a = atan(p.y, p.x);
+    float rings = smoothstep(0.35, 0.5, sin(r * 22.0 - t * 4.0 + sin(a * 6.0 + t) * 0.6) * 0.5 + 0.5);
+    vec3 c = mix(vec3(0.04, 0.0, 0.08), pal(r * 0.8 - t * 0.12 + uSeed), rings * 0.85);
+    float price = band(uv, 7.0, 0.3, 0.4, 0.0) * step(0.3, fract(t * 0.8));
+    return mix(c * (1.0 - 0.6 * step(0.28, uv.y) * step(uv.y, 0.72)), vec3(1.0, 0.95, 0.3), price);
+  }
+  vec3 takeover(vec2 uv, float t){      // all screens sync when pedestrians get the green
+    float stripes = step(0.5, fract((uv.x * uAspect + uv.y) * 1.2 - t * 1.4));
+    vec3 c = mix(vec3(0.02, 0.18, 0.16), vec3(0.2, 0.9, 0.8), stripes * 0.35);
+    return mix(c, vec3(1.0), band(uv, 0.0, 0.3, 0.4, 0.12));
+  }
+  void main(){
+    vec2 uv = vUv;
+    float slot = uTime / 9.0 + uSeed;
+    float m = mod(uMode + floor(slot), 4.0);
+    vec3 c = m < 0.5 ? adGradient(uv, uTime) : m < 1.5 ? adShapes(uv, uTime) : m < 2.5 ? adBars(uv, uTime) : adRings(uv, uTime);
+    c += (1.0 - smoothstep(0.0, 0.25, fract(slot) * 9.0)) * 0.9;     // white flash between ads
+    c = mix(c, takeover(uv, uTime), uSync);
+    // LED pixel grid, faded out wherever it would alias
+    vec2 g = uv * vec2(90.0 * uAspect, 90.0);
+    vec2 gf = abs(fract(g) - 0.5);
+    float px = 1.0 - smoothstep(0.32, 0.5, max(gf.x, gf.y));
+    float fade = clamp(1.0 - max(fwidth(g.x), fwidth(g.y)) * 1.5, 0.0, 1.0);
+    c *= mix(1.0, 0.55 + 0.45 * px, fade);
+    gl_FragColor = vec4(c * uBright, 1.0);
+    #include <tonemapping_fragment>
+    #include <colorspace_fragment>
+  }`;
+
+const screenMats = [], screenLights = [], screenRefl = [];
+SCREENS.forEach((s, i) => {
+  const mat = new THREE.ShaderMaterial({
+    uniforms: { uTime: { value: 0 }, uMode: { value: s.mode }, uSeed: { value: 0.11 + i * 0.37 }, uSync: { value: 0 },
+                uBright: { value: 1.7 }, uAspect: { value: s.w / s.h }, uText: { value: textTex } },
+    vertexShader: SCREEN_VS, fragmentShader: SCREEN_FS,
+  });
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(s.w, s.h), mat);
+  mesh.position.set(s.x, s.y, s.z); mesh.rotation.y = s.rotY;
+  scene.add(mesh);
+  const nx = Math.sin(s.rotY), nz = Math.cos(s.rotY);
+  // colour spill onto the street
+  const light = new THREE.PointLight(0xffffff, 0, 90, 2);
+  light.position.set(s.x + nx * 9, s.y * 0.7, s.z + nz * 9);
+  scene.add(light);
+  screenMats.push(mat); screenLights.push(light);
+  // a soft reflection of the screen on wet asphalt (only if it lands on the road)
+  const rx = s.x + nx * 18, rz = s.z + nz * 18;
+  if (!onSidewalk(rx, rz)){
+    const refl = new THREE.Mesh(new THREE.PlaneGeometry(s.w * 1.1, 34).rotateX(-Math.PI / 2),
+      new THREE.MeshBasicMaterial({ map: glowTex, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false }));
+    refl.position.set(rx, 0.05, rz); refl.rotation.y = s.rotY;
+    refl.userData.screen = i;
+    scene.add(refl); screenRefl.push(refl);
+  }
+});
+// JS twin of the shader palette, so the spill light roughly matches what's on screen.
+const _c = new THREE.Color();
+function screenColor(i, t, sync){
+  const k = t * 0.1 + 0.11 + i * 0.37;
+  _c.setRGB(0.5 + 0.5 * Math.cos(6.283 * k), 0.5 + 0.5 * Math.cos(6.283 * (k + 0.33)), 0.5 + 0.5 * Math.cos(6.283 * (k + 0.67)));
+  return _c.lerp(new THREE.Color(0.15, 0.85, 0.75), sync);
+}
+
+/* =====================================================================
+   6. STREETLIGHTS · TRAFFIC SIGNALS
+   ===================================================================== */
+// Approaches, shared with the car simulation. Japan drives on the left, so each
+// approach's lanes sit on its driver's left: left of heading d is (d.z, -d.x).
+const APPROACHES = [
+  { key: 'E', d: [ 1, 0], axis: 'EW', stop: CFG.STOP },   // eastbound, arriving from the west arm
+  { key: 'W', d: [-1, 0], axis: 'EW', stop: CFG.STOP },   // westbound, from the east arm
+  { key: 'S', d: [ 0, 1], axis: 'NS', stop: CFG.STOP },   // southbound, from the north arm
+  { key: 'N', d: [ 0,-1], axis: 'NS', stop: 13 },         // northbound, from the south arm (no crosswalk)
+];
+const leftOf = d => [d[1], -d[0]];
+
+{
+  // --- streetlights: instanced poles + glowing heads + light pools on the asphalt
+  const lamps = [];
+  for (const [ax, s] of [['x', 1], ['x', -1], ['z', 1], ['z', -1]]){
+    for (let d = 26; d <= 122; d += 16) for (const side of [-1, 1]){
+      const x = ax === 'x' ? s * d : side * 12.2, z = ax === 'x' ? side * 12.2 : s * d;
+      if (Math.abs(z - CFG.VIADUCT_Z) < 9) continue;
+      lamps.push({ x, z, dx: ax === 'x' ? 0 : -side, dz: ax === 'x' ? -side : 0 });
+    }
+  }
+  for (const [sx, sz] of CORNERS) lamps.push({ x: sx * 16.5, z: sz * 16.5, dx: -sx * Math.SQRT1_2, dz: -sz * Math.SQRT1_2 });
+
+  const poleGeo = mergeGeometries([ new THREE.CylinderGeometry(0.1, 0.15, 8, 8).translate(0, 4, 0), new THREE.BoxGeometry(2.5, 0.1, 0.1).translate(1.25, 7.9, 0) ]);
+  const poles = new THREE.InstancedMesh(poleGeo, new THREE.MeshStandardMaterial({ color: 0x3a3d44, roughness: 0.5, metalness: 0.6 }), lamps.length);
+  var lampMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(2.6, 2.1, 1.5) });
+  const heads = new THREE.InstancedMesh(new THREE.BoxGeometry(0.9, 0.16, 0.42), lampMat, lamps.length);
+  const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), one = new THREE.Vector3(1, 1, 1), Y = new THREE.Vector3(0, 1, 0);
+  lamps.forEach((l, i) => {
+    q.setFromAxisAngle(Y, Math.atan2(-l.dz, l.dx));
+    poles.setMatrixAt(i, m4.compose(new THREE.Vector3(l.x, CFG.CURB, l.z), q, one));
+    heads.setMatrixAt(i, m4.compose(new THREE.Vector3(l.x + l.dx * 2.3, CFG.CURB + 7.8, l.z + l.dz * 2.3), q, one));
+    POOLS.push({ x: l.x + l.dx * 2.8, z: l.z + l.dz * 2.8, r: 8 });
+  });
+  poles.castShadow = true;
+  scene.add(poles, heads);
+
+  var poolMat = new THREE.MeshBasicMaterial({ map: glowTex, color: 0xffc98a, transparent: true, opacity: 0.5, blending: THREE.AdditiveBlending, depthWrite: false });
+  const pools = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), poolMat, POOLS.length);
+  POOLS.forEach((p, i) => pools.setMatrixAt(i, m4.compose(new THREE.Vector3(p.x, 0.04, p.z), q.identity(), new THREE.Vector3(p.r * 2, 1, p.r * 2))));
+  pools.renderOrder = 2;
+  scene.add(pools);
+}
+
+// --- signals: one merged housing mesh; lamps merged per (group, colour) so a
+// state change is a single material colour update.
+const LAMP_ON = {
+  G: new THREE.Color(0.1, 2.6, 2.0), Y: new THREE.Color(3.0, 1.6, 0.1), R: new THREE.Color(3.0, 0.15, 0.12),
+  PR: new THREE.Color(3.0, 0.2, 0.15), PW: new THREE.Color(0.15, 2.6, 2.1),
+};
+const LAMP_OFF = new THREE.Color(0x15171b);
+const lampMats = {
+  EW: { G: new THREE.MeshBasicMaterial(), Y: new THREE.MeshBasicMaterial(), R: new THREE.MeshBasicMaterial() },
+  NS: { G: new THREE.MeshBasicMaterial(), Y: new THREE.MeshBasicMaterial(), R: new THREE.MeshBasicMaterial() },
+  PED: { R: new THREE.MeshBasicMaterial(), W: new THREE.MeshBasicMaterial() },
+};
+{
+  const housing = [], lampGeo = { EW: { G: [], Y: [], R: [] }, NS: { G: [], Y: [], R: [] }, PED: { R: [], W: [] } };
+  // vehicle heads: on the far-left corner of each approach, on a mast over its lanes
+  for (const ap of APPROACHES){
+    const d = ap.d, L = leftOf(d);
+    const px = d[0] * 12.4 + L[0] * 12.4, pz = d[1] * 12.4 + L[1] * 12.4;
+    const hx = d[0] * 12.4 + L[0] * 5.0,  hz = d[1] * 12.4 + L[1] * 5.0;
+    const rot = Math.atan2(-d[0], -d[1]);        // faces oncoming traffic
+    housing.push(new THREE.CylinderGeometry(0.13, 0.16, 5.9, 8).translate(px, CFG.CURB + 2.95, pz));
+    housing.push(new THREE.BoxGeometry(0.12, 0.12, 7.6).rotateY(Math.atan2(L[0], L[1])).translate((px + hx) / 2, 5.9, (pz + hz) / 2));
+    housing.push(new THREE.BoxGeometry(1.34, 0.46, 0.34).rotateY(rot).translate(hx, 5.6, hz));
+    [['G', 1], ['Y', 0], ['R', -1]].forEach(([c, k]) => {   // Japanese order, driver's view: green · yellow · red
+      lampGeo[ap.axis][c].push(new THREE.CircleGeometry(0.16, 14).rotateY(rot).translate(hx - d[0] * 0.18 + L[0] * k * 0.42, 5.6, hz - d[1] * 0.18 + L[1] * k * 0.42));
+    });
+  }
+  // pedestrian heads: at each end of each crosswalk, facing the people waiting at the other end
+  for (const c of CW){
+    for (const [P, out, face] of [[c.a, c.outA, c.outB], [c.b, c.outB, c.outA]]){
+      let x, z;
+      if (c.diag){ x = P[0] + out[0] * 2.4; z = P[1] + out[1] * 2.4; }
+      else {
+        const s = Math.hypot(P[0] + c.lat[0] * 3, P[1] + c.lat[1] * 3) > Math.hypot(P[0] - c.lat[0] * 3, P[1] - c.lat[1] * 3) ? 1 : -1;
+        x = P[0] + c.lat[0] * 3 * s; z = P[1] + c.lat[1] * 3 * s;
+      }
+      const rot = Math.atan2(face[0], face[1]);
+      housing.push(new THREE.CylinderGeometry(0.07, 0.07, 2.9, 6).translate(x, CFG.CURB + 1.45, z));
+      housing.push(new THREE.BoxGeometry(0.46, 0.95, 0.26).rotateY(rot).translate(x, 2.75, z));
+      const fx = face[0] * 0.14, fz = face[1] * 0.14;
+      lampGeo.PED.R.push(new THREE.PlaneGeometry(0.34, 0.34).rotateY(rot).translate(x + fx, 2.98, z + fz));
+      lampGeo.PED.W.push(new THREE.PlaneGeometry(0.34, 0.34).rotateY(rot).translate(x + fx, 2.52, z + fz));
+    }
+  }
+  const hm = new THREE.Mesh(mergeGeometries(housing.map(g => g.toNonIndexed())), new THREE.MeshStandardMaterial({ color: 0x2a2d33, roughness: 0.55, metalness: 0.45 }));
+  hm.castShadow = true;
+  scene.add(hm);
+  for (const grp in lampGeo) for (const c in lampGeo[grp]) scene.add(new THREE.Mesh(mergeGeometries(lampGeo[grp][c]), lampMats[grp][c]));
+}
+
+/* =====================================================================
+   7. TRAIN on the viaduct — one pass every ~30 s, alternating direction
+   ===================================================================== */
+const train = new THREE.Group();
+{
+  const N = 6, L = 19.6, GAP = 0.4;
+  const body = new THREE.InstancedMesh(new THREE.BoxGeometry(L, 3.3, 2.9), new THREE.MeshStandardMaterial({ color: 0xc9ced6, metalness: 0.7, roughness: 0.32 }), N);
+  var trainWinMat = new THREE.MeshStandardMaterial({ color: 0x0c1016, emissive: 0xfff1d6, emissiveIntensity: 1.3, roughness: 0.2, metalness: 0.3 });
+  const win = new THREE.InstancedMesh(new THREE.BoxGeometry(L - 1.2, 1.0, 2.96), trainWinMat, N);
+  const stripe = new THREE.InstancedMesh(new THREE.BoxGeometry(L - 0.2, 0.28, 2.94), new THREE.MeshStandardMaterial({ color: 0x6fcf3a, roughness: 0.5 }), N);
+  for (let i = 0; i < N; i++){
+    const x = -i * (L + GAP) - L / 2;
+    body.setMatrixAt(i, new THREE.Matrix4().makeTranslation(x, 1.75, 0));
+    win.setMatrixAt(i, new THREE.Matrix4().makeTranslation(x, 2.3, 0));
+    stripe.setMatrixAt(i, new THREE.Matrix4().makeTranslation(x, 1.1, 0));
+  }
+  body.castShadow = true;
+  const headL = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.25, 2.2), new THREE.MeshBasicMaterial({ color: new THREE.Color(3, 2.8, 2.4) }));
+  headL.position.set(0.02, 1.0, 0);
+  const tailL = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.25, 2.2), new THREE.MeshBasicMaterial({ color: new THREE.Color(3, 0.1, 0.1) }));
+  tailL.position.set(-N * (L + GAP) + GAP - 0.02, 1.0, 0);
+  train.add(body, win, stripe, headL, tailL);
+  scene.add(train);
+}
+const TRAIN = { t: 10, dir: 1, speed: 24 };      // starts mid-pass so it's on screen right away
+function updateTrain(dt){
+  TRAIN.t += dt;
+  if (TRAIN.t >= CFG.TRAIN_EVERY){ TRAIN.t -= CFG.TRAIN_EVERY; TRAIN.dir *= -1; }
+  const head = -300 + TRAIN.t * TRAIN.speed;    // position of the lead car along its direction of travel
+  train.position.set(TRAIN.dir * head, 9.12, CFG.VIADUCT_Z + (TRAIN.dir > 0 ? -2.5 : 2.5));
+  train.rotation.y = TRAIN.dir > 0 ? 0 : Math.PI;
+  train.visible = head < 440;
+}
+
+/* =====================================================================
+   8. SIGNAL CONTROLLER
+   65 s cycle: Vehicles 40 s (E–W green, then N–S green, with yellows and
+   all-red clearances) → Scramble 25 s (every crosswalk at once; the walk
+   lamp flashes for the last 6 s).
+   ===================================================================== */
+const SIG = { t: 28 };            // start 12 s before the first scramble
+let SIGNAL, SCR_ID = 0, lastWalk = false;
+function signalState(){
+  const c = SIG.t, veh = c < CFG.VEH_T;
+  let ew = 'R', ns = 'R';
+  if (veh){
+    if (c >= 1.5 && c < 17) ew = 'G'; else if (c >= 17 && c < 20) ew = 'Y';
+    if (c >= 21.5 && c < 36.5) ns = 'G'; else if (c >= 36.5 && c < 39.5) ns = 'Y';
+  }
+  const scrT = veh ? -1 : c - CFG.VEH_T;
+  return { veh, ew, ns, walk: !veh, scrT, blink: !veh && scrT > CFG.SCR_T - CFG.BLINK_T,
+           remaining: veh ? CFG.VEH_T - c : CYCLE - c, phaseLen: veh ? CFG.VEH_T : CFG.SCR_T };
+}
+function updateSignal(dt){
+  SIG.t = (SIG.t + dt) % CYCLE;
+  SIGNAL = signalState();
+  if (SIGNAL.walk && !lastWalk) SCR_ID++;
+  lastWalk = SIGNAL.walk;
+  for (const ax of ['EW', 'NS']){
+    const st = ax === 'EW' ? SIGNAL.ew : SIGNAL.ns;
+    for (const c of ['G', 'Y', 'R']) lampMats[ax][c].color.copy(st === c ? LAMP_ON[c] : LAMP_OFF);
+  }
+  const flashOff = SIGNAL.blink && (SIG.t % 0.5) < 0.25;
+  lampMats.PED.W.color.copy(SIGNAL.walk && !flashOff ? LAMP_ON.PW : LAMP_OFF);
+  lampMats.PED.R.color.copy(SIGNAL.walk ? LAMP_OFF : LAMP_ON.PR);
+}
+updateSignal(0);
+
+/* =====================================================================
+   9. PEDESTRIANS — InstancedMesh crowd (capsule body + sphere head + umbrella)
+   Each person: waits at a kerb in a loose crowd → crosses when the walk
+   lamp is on (front rows first) → either queues for another crossing or
+   strolls off along a sidewalk and comes back later. Neighbours push
+   apart via a 1 m spatial hash; oncoming walkers sidestep to the left.
+   ===================================================================== */
+const mr = (a, b) => a + (b - a) * Math.random();
+const PED_BODY = ['#1b1d24','#23262f','#2e3240','#3b3f4a','#1b1d24','#2a2d36','#e8e6e0','#c9bfa8','#6b5a4a','#8a1f2a','#1f3a5f','#556b2f','#b35d2b','#d9a1b5','#4a4f8a','#9aa0aa'];
+const PED_HAIR = ['#141010','#1f1714','#2a1e18','#3b2a20','#141010','#5b4030','#b9b2a6'];
+const PED_UMB  = ['#e6eef2','#e6eef2','#e6eef2','#e6eef2','#1c1f2a','#7a1f2e','#23406e','#d8c24a','#2e6b4a'];   // mostly clear vinyl
+
+const pedBody = new THREE.InstancedMesh(new THREE.CapsuleGeometry(0.2, 0.8, 3, 8).translate(0, 0.6, 0),
+  new THREE.MeshStandardMaterial({ roughness: 0.8, metalness: 0.05 }), CFG.MAX_PEDS);
+const pedHead = new THREE.InstancedMesh(new THREE.SphereGeometry(0.125, 10, 8).translate(0, 1.36, 0),
+  new THREE.MeshStandardMaterial({ roughness: 0.6 }), CFG.MAX_PEDS);
+const umbMat = new THREE.MeshStandardMaterial({ roughness: 0.25, metalness: 0.1, transparent: true, opacity: 0.72, side: THREE.DoubleSide, depthWrite: false });
+const pedUmb = new THREE.InstancedMesh(new THREE.ConeGeometry(0.58, 0.24, 12, 1, true).translate(0, 1.78, 0), umbMat, CFG.MAX_PEDS);
+for (const m of [pedBody, pedHead, pedUmb]){ m.frustumCulled = false; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); scene.add(m); }
+pedBody.castShadow = true;
+
+const peds = [];
+for (let i = 0; i < CFG.MAX_PEDS; i++){
+  peds.push({ x: 0, z: 0, y: CFG.CURB, vx: 0, vz: 0, h: rand() * 6.28, spd: rr(1.3, 1.9), st: 'wait', corner: 0, plan: null,
+              spot: [0, 0], depth: 1, route: null, wp: 0, delay: 0, scr: -1, timer: 0, target: [0, 0],
+              ph: rand() * 6.28, s: rr(0.95, 1.18), umb: rand() < 0.72, umbT: 0, umbD: rand(), idle: rand() * 6.28 });
+  pedBody.setColorAt(i, new THREE.Color(pick(PED_BODY)).multiplyScalar(rr(0.8, 1.1)));
+  pedHead.setColorAt(i, new THREE.Color(pick(PED_HAIR)));
+  pedUmb.setColorAt(i, new THREE.Color(pick(PED_UMB)));
+}
+
+// Choose the next crossing from a corner and a spot in the kerbside crowd for it.
+function planCrossing(p, corner){
+  p.corner = corner;
+  const opts = [];
+  CW.forEach((c, i) => { if (c.ca === corner || c.cb === corner) opts.push(i, ...(c.diag ? [i] : [])); });   // diagonals are popular
+  const cw = opts[Math.floor(Math.random() * opts.length)], c = CW[cw];
+  const fromA = c.ca === corner, lat = mr(-1, 1);
+  const E = fromA ? c.a : c.b, out = fromA ? c.outA : c.outB;
+  p.depth = 0.35 + 4.2 * Math.random() * Math.random();          // most people bunch up near the kerb
+  const l = lat * (c.diag ? 1.3 : 2.1);
+  p.plan = { cw, fromA, lat };
+  p.spot = [E[0] + out[0] * p.depth + c.lat[0] * l, E[1] + out[1] * p.depth + c.lat[1] * l];
+  p.st = 'wait';
+}
+function buildRoute(p){
+  const c = CW[p.plan.cw], fromA = p.plan.fromA, lat = p.plan.lat;
+  const E = fromA ? c.a : c.b, F = fromA ? c.b : c.a, outF = fromA ? c.outB : c.outA;
+  const at = (t, l) => [E[0] + (F[0] - E[0]) * t + c.lat[0] * l, E[1] + (F[1] - E[1]) * t + c.lat[1] * l];
+  if (!c.diag){ const l = lat * 2.1; return [at(0, l), at(1, l), [F[0] + outF[0] * 1.6 + c.lat[0] * l, F[1] + outF[1] * 1.6 + c.lat[1] * l]]; }
+  // diagonals narrow at the corner apex and fan out in the middle of the intersection
+  return [at(0, lat * 1.3), at(0.28, lat * 2.2), at(0.72, lat * 2.2), at(1, lat * 1.3), [F[0] + outF[0] * 1.4, F[1] + outF[1] * 1.4]];
+}
+function routeLength(p, r){
+  let L = Math.hypot(r[0][0] - p.x, r[0][1] - p.z);
+  for (let k = 1; k < r.length; k++) L += Math.hypot(r[k][0] - r[k - 1][0], r[k][1] - r[k - 1][1]);
+  return L;
+}
+function strollPoint(corner){
+  const [sx, sz] = CORNERS[corner], along = mr(22, 40), lat = mr(12.8, 17.5);
+  return Math.random() < 0.5 ? [sx * along, sz * lat] : [sx * lat, sz * along];
+}
+function arrive(p){
+  const c = CW[p.plan.cw], corner = p.plan.fromA ? c.cb : c.ca;
+  p.route = null;
+  if (Math.random() < 0.38){ p.st = 'stroll'; p.corner = corner; p.plan = null; p.target = strollPoint(corner); }
+  else planCrossing(p, corner);
+}
+function spawnPed(p, initial){
+  const corner = Math.floor(Math.random() * 4);
+  if (initial && Math.random() < 0.8){
+    planCrossing(p, corner);
+    p.x = p.spot[0] + mr(-0.3, 0.3); p.z = p.spot[1] + mr(-0.3, 0.3);
+  } else {
+    const s = strollPoint(corner);
+    p.x = s[0]; p.z = s[1]; p.corner = corner; p.plan = null; p.st = 'linger'; p.timer = mr(0.5, initial ? 25 : 6);
+  }
+  p.vx = p.vz = 0; p.y = CFG.CURB; p.scr = -1;
+}
+let activeN = 0;
+function setCrowd(n){
+  n = clamp(Math.round(n), 0, CFG.MAX_PEDS);
+  for (let i = activeN; i < n; i++) spawnPed(peds[i], activeN === 0);
+  activeN = n;
+  pedBody.count = pedHead.count = pedUmb.count = n;
+}
+
+// Spatial hash over [-64, 64]² with 1 m cells (linked lists in typed arrays).
+const GRID = { min: -64, n: 128, head: new Int32Array(128 * 128), next: new Int32Array(CFG.MAX_PEDS) };
+function buildGrid(){
+  GRID.head.fill(-1);
+  for (let i = 0; i < activeN; i++){
+    const cx = Math.floor(peds[i].x - GRID.min), cz = Math.floor(peds[i].z - GRID.min);
+    if (cx < 0 || cz < 0 || cx >= GRID.n || cz >= GRID.n) continue;
+    const c = cz * GRID.n + cx; GRID.next[i] = GRID.head[c]; GRID.head[c] = i;
+  }
+}
+// Used by cars: is anyone standing within r of (x, z)?
+function pedNear(x, z, r){
+  const r2 = r * r;
+  for (let gz = Math.floor(z - r - GRID.min); gz <= Math.floor(z + r - GRID.min); gz++)
+    for (let gx = Math.floor(x - r - GRID.min); gx <= Math.floor(x + r - GRID.min); gx++){
+      if (gx < 0 || gz < 0 || gx >= GRID.n || gz >= GRID.n) continue;
+      for (let j = GRID.head[gz * GRID.n + gx]; j !== -1; j = GRID.next[j]){ const dx = peds[j].x - x, dz = peds[j].z - z; if (dx * dx + dz * dz < r2) return true; }
+    }
+  return false;
+}
+
+const _m4 = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _p = new THREE.Vector3(), _s = new THREE.Vector3();
+const ZERO = new THREE.Matrix4().makeScale(0, 0, 0);
+function updatePeds(dt){
+  buildGrid();
+  const walkOK = SIGNAL.walk && !SIGNAL.blink;
+  for (let i = 0; i < activeN; i++){
+    const p = peds[i];
+    let tx = p.x, tz = p.z, vmax = 0, arriveR = 0.3;
+    if (p.st === 'wait'){
+      tx = p.spot[0]; tz = p.spot[1]; vmax = 1.15;
+      if (SIGNAL.walk && p.scr !== SCR_ID){ p.scr = SCR_ID; p.delay = 0.2 + p.depth * 0.45 + Math.random() * 1.4; }
+      if (walkOK && p.scr === SCR_ID && SIGNAL.scrT >= p.delay && Math.hypot(p.x - tx, p.z - tz) < 3){
+        const r = buildRoute(p);
+        // only step off if there is time to finish (people hurry once the lamp flashes)
+        if (routeLength(p, r) / p.spd < CFG.SCR_T - SIGNAL.scrT + 1.5){ p.route = r; p.wp = 0; p.st = 'cross'; }
+        else p.delay = Infinity;
+      }
+    } else if (p.st === 'cross'){
+      const w = p.route[p.wp]; tx = w[0]; tz = w[1]; arriveR = 0;
+      vmax = p.spd * (SIGNAL.blink ? 1.45 : 1) * (SIGNAL.walk ? 1 : 1.8);
+      if (Math.hypot(p.x - tx, p.z - tz) < 0.8 && ++p.wp >= p.route.length) arrive(p);
+    } else if (p.st === 'stroll'){
+      tx = p.target[0]; tz = p.target[1]; vmax = p.spd * 0.85;
+      if (Math.hypot(p.x - tx, p.z - tz) < 0.6){ p.st = 'linger'; p.timer = mr(3, 28); }
+    } else {                                   // linger
+      p.timer -= dt;
+      if (p.timer <= 0) planCrossing(p, p.corner);
+    }
+
+    // steering: seek target + separation + keep-left
+    const dx = tx - p.x, dz = tz - p.z, dist = Math.hypot(dx, dz);
+    let dvx = 0, dvz = 0, sx = 0, sz = 0, side = 0;
+    if (vmax > 0 && dist > arriveR){ const sp = Math.min(vmax, dist * 1.6 + 0.2); dvx = dx / dist * sp; dvz = dz / dist * sp; }
+    const moving = p.vx * p.vx + p.vz * p.vz > 0.09;
+    const cx = Math.floor(p.x - GRID.min), cz = Math.floor(p.z - GRID.min);
+    for (let oz = -1; oz <= 1; oz++) for (let ox = -1; ox <= 1; ox++){
+      const gx = cx + ox, gz = cz + oz;
+      if (gx < 0 || gz < 0 || gx >= GRID.n || gz >= GRID.n) continue;
+      for (let j = GRID.head[gz * GRID.n + gx]; j !== -1; j = GRID.next[j]){
+        if (j === i) continue;
+        const q = peds[j], rx = p.x - q.x, rz = p.z - q.z, d2 = rx * rx + rz * rz;
+        if (d2 < 0.36){ const d = Math.sqrt(d2) + 1e-4, f = (0.6 - d) / d; sx += rx * f; sz += rz * f; }
+        else if (moving && d2 < 2.6 && p.vx * q.vx + p.vz * q.vz < -0.1 && rx * p.vx + rz * p.vz < 0) side++;
+      }
+    }
+    if (side){ const k = Math.min(side, 3) * 0.3; dvx += p.vz * k; dvz -= p.vx * k; }   // left of (vx, vz) is (vz, -vx)
+    const k = Math.min(1, dt * 4), push = Math.min(1, dt * 6) * 0.5;
+    p.vx += (dvx - p.vx) * k; p.vz += (dvz - p.vz) * k;
+    p.x += p.vx * dt + sx * push; p.z += p.vz * dt + sz * push;
+
+    // anyone not crossing stays on the sidewalk, however hard the crowd pushes
+    if (p.st !== 'cross'){
+      const ax = Math.abs(p.x), az = Math.abs(p.z), E = CFG.ROAD + 0.25;
+      if (ax < E || az < E){
+        if (az >= E || (ax < E && ax > az)) p.x = Math.sign(p.x || 1) * E; else p.z = Math.sign(p.z || 1) * E;
+      }
+    }
+    p.y += ((onSidewalk(p.x, p.z) ? CFG.CURB : 0) - p.y) * Math.min(1, dt * 10);
+
+    // pose: face the direction of travel, bob and sway with each step
+    const speed = Math.hypot(p.vx, p.vz);
+    if (speed > 0.2){ let d = Math.atan2(p.vx, p.vz) - p.h; d = Math.atan2(Math.sin(d), Math.cos(d)); p.h += d * Math.min(1, dt * 8); }
+    else p.h += Math.sin(S.time * 0.3 + p.idle) * 0.003;
+    p.ph += dt * speed * 5.2;
+    const m = Math.min(1, speed), bob = Math.abs(Math.sin(p.ph)) * 0.05 * m;
+    _q.setFromEuler(_e.set(0.05 * Math.min(speed, 2), p.h, Math.sin(p.ph) * 0.05 * m, 'YXZ'));
+    _p.set(p.x, p.y + bob, p.z);
+    _m4.compose(_p, _q, _s.set(p.s, p.s, p.s));
+    pedBody.setMatrixAt(i, _m4); pedHead.setMatrixAt(i, _m4);
+
+    const want = p.umb && S.wet > 0.25 + p.umbD * 0.6 ? 1 : 0;       // umbrellas open one by one as rain sets in
+    p.umbT += (want - p.umbT) * Math.min(1, dt * 3);
+    if (p.umbT < 0.02) pedUmb.setMatrixAt(i, ZERO);
+    else { _q.setFromEuler(_e.set(0, p.h, 0)); pedUmb.setMatrixAt(i, _m4.compose(_p, _q, _s.set(p.s * p.umbT, p.s, p.s * p.umbT))); }
+  }
+  pedBody.instanceMatrix.needsUpdate = pedHead.instanceMatrix.needsUpdate = pedUmb.instanceMatrix.needsUpdate = true;
+}
+setCrowd(S.density);
+
+/* =====================================================================
+   10. CARS & TAXIS — lane-following with IDM car-following
+   Paths are precomputed polylines (straight, or a left turn around the
+   near kerb corner), resampled every 0.5 m. Cars stop for red/yellow
+   at the stop line, keep their distance, and wait for stragglers still
+   on the crossing.
+   ===================================================================== */
+const LANES = [2.0, 5.5];                  // inner, outer lane offsets toward the driver's left
+const PATH_STEP = 0.5, PATH_START = 190;
+function resample(raw){
+  const out = [raw[0], raw[1]]; let carry = 0;
+  for (let i = 2; i < raw.length; i += 2){
+    const ax = raw[i - 2], az = raw[i - 1], bx = raw[i], bz = raw[i + 1], segL = Math.hypot(bx - ax, bz - az);
+    let d = PATH_STEP - carry;
+    for (; d <= segL; d += PATH_STEP){ const t = d / segL; out.push(ax + (bx - ax) * t, az + (bz - az) * t); }
+    carry = segL - (d - PATH_STEP);
+  }
+  return new Float32Array(out);
+}
+const PATHS = [];
+for (const ap of APPROACHES){
+  const d = ap.d, L = leftOf(d), R = CFG.ROAD;
+  LANES.forEach((off, lane) => {
+    for (const turn of lane === 0 ? ['straight'] : ['straight', 'left']){
+      const raw = [];
+      const line = (dir, left, s0, s1) => { for (let s = s0; s <= s1 + 1e-6; s += 1) raw.push(dir[0] * s + left[0] * off, dir[1] * s + left[1] * off); };
+      let turnStart = Infinity, turnEnd = -Infinity;
+      if (turn === 'straight') line(d, L, -PATH_START, PATH_START);
+      else {
+        line(d, L, -PATH_START, -R);
+        const r = R - off, C = [L[0] * R - d[0] * R, L[1] * R - d[1] * R];     // arc centre = the kerb corner
+        for (let k = 1; k <= 14; k++){
+          const a = k / 14 * Math.PI / 2;
+          raw.push(C[0] + (-L[0] * Math.cos(a) + d[0] * Math.sin(a)) * r, C[1] + (-L[1] * Math.cos(a) + d[1] * Math.sin(a)) * r);
+        }
+        line(L, leftOf(L), R + 1, PATH_START);
+        turnStart = PATH_START - R - 6; turnEnd = PATH_START - R + r * Math.PI / 2 + 2;
+      }
+      const pts = resample(raw);
+      PATHS.push({ ap, lane, turn, pts, len: (pts.length / 2 - 1) * PATH_STEP, stopAt: PATH_START - ap.stop, turnStart, turnEnd, key: ap.key + lane });
+    }
+  });
+}
+function samplePath(path, s, out){
+  const P = path.pts, n = P.length / 2;
+  const f = clamp(s / PATH_STEP, 0, n - 1.001), i = Math.floor(f), t = f - i;
+  out.x = P[i * 2] + (P[i * 2 + 2] - P[i * 2]) * t;
+  out.z = P[i * 2 + 1] + (P[i * 2 + 3] - P[i * 2 + 1]) * t;
+  const j = Math.min(i + 3, n - 1), k = Math.max(i - 2, 0);
+  const hx = P[j * 2] - P[k * 2], hz = P[j * 2 + 1] - P[k * 2 + 1], hl = Math.hypot(hx, hz) || 1;
+  out.hx = hx / hl; out.hz = hz / hl;
+}
+
+const mpick = arr => arr[Math.floor(Math.random() * arr.length)];
+const CAR_COLORS  = ['#f2f2f0','#f2f2f0','#c9ccd1','#9ea3aa','#1b1c20','#1b1c20','#3a3d44','#7d1c22','#1f3252','#e7e2d6','#4d5a3c'];
+const TAXI_COLORS = ['#1c2340','#1c2340','#1c2340','#e2b33a','#2f7d4e'];    // invented liveries
+const carGeo = mergeGeometries([
+  withColor(new THREE.BoxGeometry(1.76, 0.72, 4.4).translate(0, 0.66, 0), [1, 1, 1]),               // body (tinted per car)
+  withColor(new THREE.BoxGeometry(1.56, 0.62, 2.3).translate(0, 1.32, -0.25), [0.09, 0.1, 0.12]),   // cabin glass
+  withColor(new THREE.BoxGeometry(1.6, 0.36, 3.9).translate(0, 0.24, 0), [0.03, 0.03, 0.035]),      // wheels / underbody
+]);
+const carBody = new THREE.InstancedMesh(carGeo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.3, metalness: 0.55 }), CFG.MAX_CARS);
+const taxiSign = new THREE.InstancedMesh(new THREE.BoxGeometry(0.5, 0.2, 0.26).translate(0, 1.73, -0.25), new THREE.MeshBasicMaterial({ color: new THREE.Color(2.8, 2.0, 0.6) }), CFG.MAX_CARS);
+const pair = (y, z) => mergeGeometries([new THREE.BoxGeometry(0.34, 0.14, 0.06).translate(-0.6, y, z), new THREE.BoxGeometry(0.34, 0.14, 0.06).translate(0.6, y, z)]);
+const headMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(3, 2.9, 2.6) });
+const carHeads = new THREE.InstancedMesh(pair(0.72, 2.2), headMat, CFG.MAX_CARS);
+const carTails = new THREE.InstancedMesh(pair(0.78, -2.2), new THREE.MeshBasicMaterial(), CFG.MAX_CARS);
+const carPoolMat = new THREE.MeshBasicMaterial({ map: glowTex, color: 0xfff0d8, transparent: true, opacity: 0.35, blending: THREE.AdditiveBlending, depthWrite: false });
+const carPools = new THREE.InstancedMesh(new THREE.PlaneGeometry(3.4, 12).rotateX(-Math.PI / 2).translate(0, 0.05, 8.5), carPoolMat, CFG.MAX_CARS);
+carPools.renderOrder = 2;
+for (const m of [carBody, taxiSign, carHeads, carTails, carPools]){ m.frustumCulled = false; m.count = 0; scene.add(m); }
+carBody.castShadow = true;
+const TAIL = new THREE.Color(1.2, 0.05, 0.05), BRAKE = new THREE.Color(4, 0.12, 0.1), UP = new THREE.Vector3(0, 1, 0), ONE = new THREE.Vector3(1, 1, 1);
+
+const cars = [], spawnTimers = {};
+const IDM = { a: 2.0, b: 3.5, T: 1.1, s0: 2.2, len: 4.6 };
+function trySpawn(dt){
+  for (const ap of APPROACHES) for (let lane = 0; lane < 2; lane++){
+    const key = ap.key + lane;
+    spawnTimers[key] = (spawnTimers[key] ?? mr(0, 3)) - dt;
+    if (spawnTimers[key] > 0 || cars.length >= CFG.MAX_CARS) continue;
+    if (cars.some(c => c.path.key === key && c.s < 16)) continue;          // entry still occupied
+    const opts = PATHS.filter(p => p.key === key);
+    const path = opts.length > 1 && Math.random() < 0.45 ? opts[1] : opts[0];
+    const taxi = Math.random() < 0.28;
+    cars.push({ path, s: 0, v: 9, v0: mr(11, 14), taxi, brake: false, x: 0, z: 0, hx: 0, hz: 1,
+                color: new THREE.Color(mpick(taxi ? TAXI_COLORS : CAR_COLORS)) });
+    spawnTimers[key] = mr(2.2, 6.5);
+  }
+}
+function updateCars(dt){
+  trySpawn(dt);
+  for (const c of cars) samplePath(c.path, c.s, c);
+  for (const c of cars){
+    const P = c.path;
+    let gap = Infinity, vLead = 0;
+    // nearest car ahead within a narrow corridor
+    for (const o of cars){
+      if (o === c) continue;
+      const rx = o.x - c.x, rz = o.z - c.z, along = rx * c.hx + rz * c.hz;
+      if (along <= 0 || along > 50 || Math.abs(rx * c.hz - rz * c.hx) > 1.7) continue;
+      const g = along - IDM.len;
+      if (g < gap){ gap = g; vLead = Math.max(0, o.v * (o.hx * c.hx + o.hz * c.hz)); }
+    }
+    // the stop line acts like a stopped car while the light is red (or yellow and we can still stop)
+    if (c.s < P.stopAt){
+      const light = P.ap.axis === 'EW' ? SIGNAL.ew : SIGNAL.ns, gs = P.stopAt - c.s - 2.3;
+      if ((light === 'R' || (light === 'Y' && gs > c.v * c.v / 6.4)) && gs < gap){ gap = Math.max(gs, 0.01); vLead = 0; }
+    }
+    // anyone still on the road just ahead
+    if (Math.abs(c.x) < 34 && Math.abs(c.z) < 34){
+      for (const ahead of [4.5, 8, 11.5]){
+        const px = c.x + c.hx * ahead, pz = c.z + c.hz * ahead;
+        if (!onSidewalk(px, pz) && pedNear(px, pz, 1.5)){ const g = ahead - 3.8; if (g < gap){ gap = Math.max(g, 0.01); vLead = 0; } break; }
+      }
+    }
+    const v0 = c.s > P.turnStart && c.s < P.turnEnd ? 6.5 : c.v0;
+    const sStar = IDM.s0 + c.v * IDM.T + c.v * (c.v - vLead) / (2 * Math.sqrt(IDM.a * IDM.b));
+    const acc = Math.max(-9, IDM.a * (1 - (c.v / v0) ** 4 - (gap < Infinity ? (sStar / gap) ** 2 : 0)));
+    c.brake = acc < -0.8 || c.v < 0.3;
+    c.v = Math.max(0, c.v + acc * dt);
+    c.s += c.v * dt;
+  }
+  for (let i = cars.length - 1; i >= 0; i--) if (cars[i].s >= cars[i].path.len - 1) cars.splice(i, 1);
+  cars.forEach((c, i) => {
+    _q.setFromAxisAngle(UP, Math.atan2(c.hx, c.hz));
+    _m4.compose(_p.set(c.x, 0, c.z), _q, ONE);
+    carBody.setMatrixAt(i, _m4); carBody.setColorAt(i, c.color);
+    carHeads.setMatrixAt(i, _m4); carPools.setMatrixAt(i, _m4);
+    carTails.setMatrixAt(i, _m4); carTails.setColorAt(i, c.brake ? BRAKE : TAIL);
+    taxiSign.setMatrixAt(i, c.taxi ? _m4 : ZERO);
+  });
+  for (const m of [carBody, taxiSign, carHeads, carTails, carPools]){
+    m.count = cars.length; m.instanceMatrix.needsUpdate = true;
+    if (m.instanceColor) m.instanceColor.needsUpdate = true;
+  }
+}
+// Warm up so the streets already have traffic (and queues) on the first frame.
+buildGrid();
+for (let i = 0; i < 260; i++) updateCars(0.1);
+
+/* =====================================================================
+   11. WEATHER & ATMOSPHERE
+   Rain is a GPU-animated LineSegments volume that follows the camera.
+   applyAtmosphere() eases every light, material and effect between
+   night/day and dry/wet from two smoothed scalars (S.dayMix, S.wet).
+   ===================================================================== */
+const RAIN_N = LOW ? 5000 : 11000;
+const rainGeo = new THREE.BufferGeometry();
+{
+  const pos = new Float32Array(RAIN_N * 6), end = new Float32Array(RAIN_N * 2);
+  for (let i = 0; i < RAIN_N; i++){
+    const x = mr(-60, 60), y = mr(0, 60), z = mr(-60, 60);
+    pos.set([x, y, z, x, y, z], i * 6); end[i * 2 + 1] = 1;
+  }
+  rainGeo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  rainGeo.setAttribute('aEnd', new THREE.BufferAttribute(end, 1));
+}
+const rainMat = new THREE.ShaderMaterial({
+  uniforms: { uTime: { value: 0 }, uCam: { value: new THREE.Vector3() }, uOpacity: { value: 0 }, uColor: { value: new THREE.Color(0.7, 0.8, 1.0) } },
+  vertexShader: /* glsl */`
+    attribute float aEnd;
+    uniform float uTime; uniform vec3 uCam;
+    varying float vA;
+    void main(){
+      vec3 p = position;
+      float speed = 20.0 + fract(p.x * 13.17) * 8.0;
+      p.y = mod(p.y - uTime * speed, 60.0) + max(uCam.y - 35.0, 0.0);
+      p.x = mod(p.x - uCam.x + 60.0, 120.0) - 60.0 + uCam.x;       // wrap the volume around the camera
+      p.z = mod(p.z - uCam.z + 60.0, 120.0) - 60.0 + uCam.z;
+      p += aEnd * vec3(0.12, 0.9, 0.05) * (0.8 + fract(position.z * 7.3) * 0.6);
+      vec4 mv = modelViewMatrix * vec4(p, 1.0);
+      vA = (1.0 - aEnd * 0.7) * smoothstep(70.0, 6.0, -mv.z);
+      gl_Position = projectionMatrix * mv;
+    }`,
+  fragmentShader: /* glsl */`uniform float uOpacity; uniform vec3 uColor; varying float vA; void main(){ gl_FragColor = vec4(uColor, uOpacity * vA); }`,
+  transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+});
+const rain = new THREE.LineSegments(rainGeo, rainMat);
+rain.frustumCulled = false; rain.visible = false; rain.renderOrder = 3;
+scene.add(rain);
+
+const ATM = {
+  skyN: new THREE.Color(0x33427a), skyD: new THREE.Color(0xcfe2ff), gndN: new THREE.Color(0x0a0a14), gndD: new THREE.Color(0x5a5046),
+  sunN: new THREE.Color(0x9fb4ff), sunD: new THREE.Color(0xfff1dc),
+  fogN: new THREE.Color(0x0c1128), fogD: new THREE.Color(0xbfd0e0), fogRN: new THREE.Color(0x161b2c), fogRD: new THREE.Color(0x8e98a4),
+  tmp: new THREE.Color(),
+};
+function applyAtmosphere(dt){
+  S.dayMix += ((S.night ? 0 : 1) - S.dayMix) * Math.min(1, dt * 1.2);
+  S.wet    += ((S.rain ? 1 : 0) - S.wet) * Math.min(1, dt * 0.6);
+  const dm = S.dayMix, nm = 1 - dm, w = S.wet;
+
+  skyMat.uniforms.uDay.value = dm; skyMat.uniforms.uRain.value = w;
+  hemi.color.lerpColors(ATM.skyN, ATM.skyD, dm); hemi.groundColor.lerpColors(ATM.gndN, ATM.gndD, dm);
+  hemi.intensity = lerp(0.55, 1.35, dm) * (1 - 0.25 * w * dm);
+  sun.color.lerpColors(ATM.sunN, ATM.sunD, dm);
+  sun.intensity = lerp(0.35, 2.8, dm) * (1 - 0.65 * w);
+  scene.fog.color.lerpColors(ATM.fogN, ATM.fogD, dm).lerp(ATM.tmp.lerpColors(ATM.fogRN, ATM.fogRD, dm), w);
+  scene.fog.density = lerp(0.0032, 0.0018, dm) + w * 0.0035;
+  scene.environment = dm > 0.5 ? ENV.day : ENV.night;
+  renderer.toneMappingExposure = lerp(1.05, 0.9, dm);
+  bloom.strength = lerp(0.75, 0.2, dm) + w * 0.1 * nm;
+  bloom.threshold = lerp(0.8, 0.95, dm);
+
+  // wet road: smoother, a little metallic, darker, and much more reflective
+  roadMat.roughness = lerp(1.0, 0.3, w); roadMat.metalness = lerp(0.02, 0.45, w);
+  roadMat.envMapIntensity = lerp(0.25, 1.5, w); roadMat.color.setScalar(lerp(1, 0.62, w));
+  sidewalkMat.roughness = lerp(0.85, 0.35, w); sidewalkMat.envMapIntensity = lerp(0.3, 1.0, w); sidewalkMat.color.setScalar(lerp(1, 0.75, w));
+  markMat.roughness = lerp(0.65, 0.25, w);
+
+  bldUniforms.uNight.value = lerp(1, 0.08, dm);
+  lampMat.color.setRGB(2.6, 2.1, 1.5).multiplyScalar(lerp(1, 0.12, dm));
+  poolMat.opacity = nm * (0.5 + 0.35 * w);
+  signMat.color.setScalar(lerp(1, 0.5, dm));
+  neonMat.color.setScalar(lerp(1, 0.35, dm));
+  headMat.color.setRGB(3, 2.9, 2.6).multiplyScalar(lerp(1, 0.35, dm));
+  carPoolMat.opacity = nm * (0.35 + 0.25 * w);
+  trainWinMat.emissiveIntensity = lerp(1.3, 0.25, dm);
+  for (const m of screenMats) m.uniforms.uBright.value = lerp(1.7, 1.05, dm);
+  const blink = Math.sin(S.time * 2.4) > 0.2 ? 1 : 0.06;
+  beaconMat.color.setRGB(4 * blink, 0.15 * blink, 0.15 * blink);
+
+  rain.visible = w > 0.01;
+  rainMat.uniforms.uOpacity.value = w * lerp(0.55, 0.35, dm);
+  rainMat.uniforms.uColor.value.setRGB(0.7, 0.8, 1.0).lerp(ATM.tmp.setRGB(0.85, 0.87, 0.9), dm);
+  umbMat.opacity = 0.72;
+}
+
+/* =====================================================================
+   12. POST-PROCESSING — HDR render → bloom → tone mapping
+   ===================================================================== */
+const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(innerWidth, innerHeight, { type: THREE.HalfFloatType, samples: LOW ? 0 : 4 }));
+composer.setPixelRatio(renderer.getPixelRatio());
+composer.setSize(innerWidth, innerHeight);
+composer.addPass(new RenderPass(scene, camera));
+const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.75, 0.4, 0.8);
+composer.addPass(bloom);
+composer.addPass(new OutputPass());
+
+/* =====================================================================
+   13. CAMERA — opening fly-around, preset views, smooth tweens
+   ===================================================================== */
+const VIEWS = {
+  overview: { pos: [70, 92, 78],         target: [0, 0, 6] },
+  cafe:     { pos: [-19.4, 16, -19.4],   target: [4, 0, 4] },      // just outside the NW building's corner window
+  street:   { pos: [-19.5, 1.75, 15],    target: [4, 1.2, -2] },   // eye height on the SW corner, looking across the diagonal
+};
+const cineTarget = new THREE.Vector3(0, 3, 0);
+let camMode = 'cinematic', tween = null, cineT = 0;
+const currentTarget = () => camMode === 'cinematic' ? cineTarget : controls.target;
+const easeInOut = t => t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+
+function setActiveView(name){
+  document.querySelectorAll('#views .btn').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.view === name)));
+}
+function goView(name){
+  setActiveView(name);
+  controls.autoRotate = false;
+  if (name === 'free'){
+    if (camMode === 'cinematic') controls.target.copy(cineTarget);
+    tween = null; camMode = 'free'; controls.enabled = true;
+    return;
+  }
+  const v = VIEWS[name], toPos = new THREE.Vector3(...v.pos), toTgt = new THREE.Vector3(...v.target);
+  const dist = camera.position.distanceTo(toPos);
+  tween = { t: 0, dur: clamp(1.4 + dist / 80, 1.6, 3.2), fromPos: camera.position.clone(), fromTgt: currentTarget().clone(),
+            toPos, toTgt, lift: Math.min(35, dist * 0.22), name };
+  camMode = name; controls.enabled = false;
+}
+function updateCamera(dt){
+  if (tween){
+    tween.t += dt / tween.dur;
+    const k = easeInOut(Math.min(tween.t, 1));
+    camera.position.lerpVectors(tween.fromPos, tween.toPos, k);
+    camera.position.y += Math.sin(Math.PI * k) * tween.lift;          // arc up and over on long moves
+    controls.target.lerpVectors(tween.fromTgt, tween.toTgt, k);
+    camera.lookAt(controls.target);
+    if (tween.t >= 1){
+      const name = tween.name; tween = null; controls.enabled = true; controls.update();
+      if (name === 'overview'){ controls.autoRotate = true; controls.autoRotateSpeed = 0.35; }
+    }
+    return;
+  }
+  if (camMode === 'cinematic'){
+    cineT += dt;
+    const a = 0.6 + cineT * 0.045, r = 56, h = 61 + Math.sin(cineT * 0.083) * 5;   // clears every rooftop within reach
+    camera.position.set(Math.cos(a) * r, h, Math.sin(a) * r);
+    camera.lookAt(cineTarget);
+    return;
+  }
+  controls.update();
+}
+// Touching the scene ends the fly-around; dragging a preset turns it into Free Orbit.
+const leaveCinematic = () => { if (camMode === 'cinematic') goView('free'); };
+renderer.domElement.addEventListener('pointerdown', leaveCinematic, { capture: true });
+renderer.domElement.addEventListener('wheel', leaveCinematic, { capture: true, passive: true });
+controls.addEventListener('start', () => { if (camMode !== 'free'){ camMode = 'free'; controls.autoRotate = false; setActiveView('free'); } });
+
+/* =====================================================================
+   14. UI — control panel, keyboard shortcuts, HUD, screens
+   ===================================================================== */
+const $ = id => document.getElementById(id);
+document.querySelectorAll('#views .btn').forEach(b => b.addEventListener('click', () => goView(b.dataset.view)));
+
+function toggleNight(){ S.night = !S.night; $('btnDay').firstChild.nodeValue = S.night ? 'Night' : 'Day'; }
+function toggleRain(){ S.rain = !S.rain; $('btnRain').setAttribute('aria-checked', String(S.rain)); }
+function togglePause(){
+  S.paused = !S.paused;
+  $('btnPause').firstChild.nodeValue = S.paused ? 'Resume' : 'Pause';
+  $('btnPause').setAttribute('aria-pressed', String(S.paused));
+}
+$('btnDay').addEventListener('click', toggleNight);
+$('btnRain').addEventListener('click', toggleRain);
+$('btnPause').addEventListener('click', togglePause);
+
+const slider = $('density');
+function syncSlider(){
+  $('densityOut').value = slider.value;
+  slider.style.setProperty('--fill', ((slider.value - slider.min) / (slider.max - slider.min) * 100) + '%');
+}
+slider.value = S.density; syncSlider();
+slider.addEventListener('input', () => { S.density = +slider.value; syncSlider(); setCrowd(S.density); });
+
+const panel = $('panel'), panelToggle = $('panelToggle');
+function setPanel(open){
+  panel.classList.toggle('collapsed', !open);
+  panelToggle.textContent = open ? 'Hide' : 'Show';
+  panelToggle.setAttribute('aria-expanded', String(open));
+}
+panelToggle.addEventListener('click', () => setPanel(panel.classList.contains('collapsed')));
+setPanel(innerWidth > 640);
+
+addEventListener('keydown', e => {
+  if (e.metaKey || e.ctrlKey || e.altKey || e.target.tagName === 'INPUT') return;
+  const k = e.key.toLowerCase();
+  if (k >= '1' && k <= '4') goView(['overview', 'cafe', 'street', 'free'][+k - 1]);
+  else if (k === 'n') toggleNight();
+  else if (k === 'r') toggleRain();
+  else if (k === 'p' || (k === ' ' && e.target.tagName !== 'BUTTON')){ e.preventDefault(); togglePause(); }
+});
+
+const hud = $('hud'), bars = [...$('bars').children];
+let hudKey = '';
+function updateHUD(){
+  const s = SIGNAL, secs = Math.max(1, Math.ceil(s.remaining - 1e-6));
+  const sub = s.veh
+    ? (s.ew === 'G' ? 'East–West traffic moving' : s.ns === 'G' ? 'North–South traffic moving' : (s.ew === 'Y' || s.ns === 'Y') ? 'Lights turning red' : 'All red · clearing')
+    : (s.blink ? 'Walk lamp flashing · hurry' : 'All directions at once');
+  const lit = Math.ceil(s.remaining / s.phaseLen * 10);
+  const key = `${s.veh}|${secs}|${sub}|${lit}|${s.blink}`;
+  if (key === hudKey) return;
+  hudKey = key;
+  hud.dataset.phase = s.veh ? 'veh' : 'scr';
+  hud.classList.toggle('blink', s.blink);
+  $('phaseLabel').textContent = s.veh ? 'Vehicles' : 'Scramble!';
+  $('phaseSub').textContent = sub;
+  $('countdown').textContent = secs;
+  bars.forEach((b, i) => b.classList.toggle('on', i < lit));
+}
+
+// Screens: time, the scramble takeover, and matching spill light / wet reflections.
+let syncV = 0;
+function updateScreens(dt){
+  syncV += ((SIGNAL.walk && SIGNAL.scrT < 7 ? 1 : 0) - syncV) * Math.min(1, dt * 3);
+  const night = 1 - S.dayMix;
+  screenMats.forEach((m, i) => {
+    m.uniforms.uTime.value = S.time; m.uniforms.uSync.value = syncV;
+    screenLights[i].color.copy(screenColor(i, S.time, syncV));
+    screenLights[i].intensity = 380 * night;
+  });
+  for (const r of screenRefl){
+    r.material.color.copy(screenColor(r.userData.screen, S.time, syncV));
+    r.material.opacity = S.wet * (0.2 + 0.4 * night);
+  }
+}
+
+// Redraw the text atlases once the Japanese display face has arrived.
+document.fonts?.load('92px "Dela Gothic One"', TICKER.join('') + SIGN_WORDS.join('')).then(() => {
+  for (const t of [textTex, signTex]){ const c = t.userData.canvas; t.userData.draw(c.getContext('2d'), c.width, c.height); t.needsUpdate = true; }
+}).catch(() => {});
+
+/* =====================================================================
+   15. MAIN LOOP · RESIZE
+   ===================================================================== */
+const clock = new THREE.Clock();
+let firstFrame = true;
+renderer.setAnimationLoop(() => {
+  const rdt = Math.min(clock.getDelta(), 0.1), dt = S.paused ? 0 : rdt;
+  S.time += dt;
+  if (!S.paused){ updateSignal(dt); updatePeds(dt); updateCars(dt); updateTrain(dt); }
+  updateScreens(dt);
+  applyAtmosphere(rdt);
+  bldUniforms.uTime.value = S.time;
+  rainMat.uniforms.uTime.value = S.time;
+  rainMat.uniforms.uCam.value.copy(camera.position);
+  updateCamera(rdt);
+  sky.position.copy(camera.position);
+  updateHUD();
+  composer.render();
+  if (firstFrame){ firstFrame = false; window.__sceneReady = true; $('title').classList.remove('hold'); }
+});
+
+addEventListener('resize', () => {
+  const w = innerWidth, h = innerHeight;
+  camera.aspect = w / h; camera.fov = w < h ? 62 : 48; camera.updateProjectionMatrix();
+  renderer.setSize(w, h); composer.setSize(w, h);
+});
+</script>

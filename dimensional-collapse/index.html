@@ -1,0 +1,2610 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>DIMENSIONAL COLLAPSE // 维度坍缩</title>
+<meta name="claude:search" content="Dimensional Collapse is an interactive WebGL art piece. A flat hand-inked Japanese line drawing of a rainy street crossing unfolds into a deep neon cyberpunk night scene through a dolly zoom. Scroll to move between the paper drawing and the 3D city, walk the figure with the umbrella through the district with WASD, drag to look around, press V to change the view, and press and hold to freeze time. He has five moves: Fold Step, Sever (which slices the buildings it crosses), Upfall, Flatland and Zero (which restores them). Sound is synthesized live.">
+<style>
+html,body{margin:0;height:100%;background:#ece5d4;overflow:hidden;overscroll-behavior:none;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+canvas#gl{position:fixed;inset:0;width:100%;height:100%;display:block;cursor:crosshair;outline:none}
+.hud{position:fixed;z-index:2;font:500 10px/1.7 ui-monospace,"SF Mono",SFMono-Regular,Menlo,Consolas,monospace;letter-spacing:.22em;text-transform:uppercase;color:var(--hud,#16151a);text-shadow:0 0 3px var(--halo,#ece5d4),0 0 7px var(--halo,#ece5d4),0 0 14px var(--halo,#ece5d4);pointer-events:none;font-variant-numeric:tabular-nums;white-space:nowrap}
+.tl{top:26px;left:28px}.tr{top:26px;right:28px;text-align:right;transition:opacity 1.6s}
+.bl{bottom:26px;left:28px}.br{bottom:26px;right:28px;text-align:right}
+.ttl{font-size:11px;letter-spacing:.34em}
+.cjk{font-family:"Hiragino Mincho ProN","Songti SC","Yu Mincho","Noto Serif CJK SC",serif;font-size:15px;letter-spacing:.5em;margin-top:2px}
+.dim{opacity:.55}
+.row{display:flex;gap:1.4em;align-items:baseline}
+.row b{font-weight:500;display:inline-block;min-width:8.5em;opacity:.55}
+.scale{position:relative;width:216px;height:9px;margin:9px 0 8px;border-left:1px solid var(--hud,#16151a);border-right:1px solid var(--hud,#16151a)}
+.scale:before{content:"";position:absolute;left:0;right:0;top:4px;height:1px;background:var(--hud,#16151a);opacity:.4}
+.scale i{position:absolute;top:0;left:0;width:1px;height:9px;background:var(--hud,#16151a);box-shadow:0 0 0 .5px var(--hud,#16151a)}
+button#snd{all:unset;pointer-events:auto;cursor:pointer;font:inherit;letter-spacing:inherit;color:inherit;padding:8px 0 0 14px}
+button#snd span{display:inline-block;width:7px;height:7px;border:1px solid var(--hud,#16151a);border-radius:50%;margin-left:.8em;vertical-align:-1px;transition:background .3s}
+button#snd.on span{background:var(--hud,#16151a)}
+button#snd:focus-visible{outline:1px solid var(--hud,#16151a);outline-offset:4px}
+#bar{right:28px;bottom:66px;display:flex;gap:9px;pointer-events:auto}
+#bar button{all:unset;box-sizing:border-box;position:relative;width:38px;height:38px;border:1px solid var(--hud,#16151a);cursor:pointer;text-align:center;color:inherit;transition:transform .08s}
+#bar button b{display:block;position:relative;font:500 17px/36px "Hiragino Mincho ProN","Songti SC","Yu Mincho","Noto Serif CJK SC",serif;letter-spacing:0}
+#bar button u{position:absolute;left:50%;top:-16px;transform:translateX(-50%);font-size:8px;letter-spacing:.14em;text-decoration:none;opacity:.6}
+#bar button:before{content:"";position:absolute;left:0;right:0;bottom:0;height:calc(var(--cd,0)*100%);background:var(--hud,#16151a);opacity:.3}
+#bar button.on{background:var(--hud,#16151a)}#bar button.on b{color:var(--halo,#ece5d4);text-shadow:none}
+#bar button:active{transform:scale(.9)}
+#bar #view{margin-right:9px;border-style:dashed}
+#bar button:focus-visible{outline:1px solid var(--hud,#16151a);outline-offset:3px}
+#call{left:6.5vw;top:50%;transform:translateY(-50%);opacity:0;display:flex;gap:14px;align-items:flex-start}
+#call .k{writing-mode:vertical-rl;font:900 clamp(50px,13vh,136px)/1 "Hiragino Mincho ProN","Songti SC","Yu Mincho","Noto Serif CJK SC",serif;letter-spacing:.06em}
+#call .e{writing-mode:vertical-rl;font-size:10px;letter-spacing:.34em;border-left:1px solid var(--hud,#16151a);padding:4px 0 4px 10px}
+#call.go{animation:call 1.3s cubic-bezier(.2,.8,.2,1) both}
+@keyframes call{0%{opacity:0;clip-path:inset(0 0 100% 0);transform:translate(-16px,-50%)}11%{opacity:1;clip-path:inset(0 0 0 0);transform:translate(0,-50%)}72%{opacity:1;clip-path:inset(0 0 0 0);transform:translate(0,-50%)}100%{opacity:0;clip-path:inset(0 0 0 0);transform:translate(10px,-50%)}}
+#stick{position:fixed;z-index:3;left:22px;bottom:112px;width:104px;height:104px;border:1px solid var(--hud,#16151a);border-radius:50%;display:none;touch-action:none;opacity:.75}
+#stick i{position:absolute;left:50%;top:50%;width:40px;height:40px;margin:-20px;border-radius:50%;background:var(--hud,#16151a);opacity:.5}
+@media (pointer:coarse){#stick{display:block}#bar{flex-wrap:wrap;justify-content:flex-end;max-width:160px;gap:10px}#bar button{width:46px;height:46px}#bar button b{line-height:44px;font-size:20px}#bar button u{display:none}#bar #view{margin-right:0}}
+#err{position:fixed;inset:0;display:none;align-items:center;justify-content:center;font:13px/1.6 ui-monospace,Menlo,monospace;color:#16151a;padding:40px;text-align:center;z-index:5}
+@media (max-width:640px){.hud{font-size:9px;letter-spacing:.16em}.tl{top:16px;left:16px}.tr{top:16px;right:16px}.bl{bottom:16px;left:16px}.br{bottom:16px;right:16px}.scale{width:150px}.tr{display:none}#bar{right:16px;bottom:96px}#call{left:4vw}}
+</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/"}}</script>
+</head>
+<body>
+<canvas id="gl" tabindex="0" aria-label="Dimensional Collapse — scroll to unfold the drawing, WASD to walk, drag to look, hold to freeze time"></canvas>
+<div class="hud tl"><div class="ttl">Dimensional Collapse</div><div class="cjk">维度坍缩</div></div>
+<div class="hud tr" id="hint"><div>WASD — walk</div><div>Drag — look · V — view</div><div>Scroll — collapse</div><div>Hold — stasis</div></div>
+<div class="hud bl">
+  <div class="row"><b>FOV</b><span id="hFov">01.8°</span><span class="dim">01.8° → 68.0°</span></div>
+  <div class="scale"><i id="hTick"></i></div>
+  <div class="row"><b>Focal dist</b><span id="hDist">318.3 m</span></div>
+  <div class="row"><b>Phase</b><span id="hPhase">0.000</span><span class="dim" id="hName">ink</span></div>
+</div>
+<div class="hud" id="bar">
+  <button type="button" id="view" aria-label="Change view"><b>视</b><u>V</u></button>
+  <button type="button" data-m="step" aria-label="Fold Step"><b>折</b><u>Space</u></button>
+  <button type="button" data-m="sever" aria-label="Sever"><b>斩</b><u>Q</u></button>
+  <button type="button" data-m="upfall" aria-label="Upfall"><b>逆</b><u>E</u></button>
+  <button type="button" data-m="flat" aria-label="Flatland"><b>降</b><u>R</u></button>
+  <button type="button" data-m="zero" aria-label="Zero"><b>零</b><u>F</u></button>
+</div>
+<div class="hud" id="call" aria-hidden="true"><div class="k"></div><div class="e"></div></div>
+<div id="stick" aria-label="Walk"><i></i></div>
+<div class="hud br"><button id="snd" type="button" aria-pressed="false">Sound<span></span></button></div>
+<div id="err">This piece needs WebGL 2. Please open it in a current desktop browser.</div>
+<script type="module">
+// ───────────────────────────────────────────────────────────────────────────
+// DIMENSIONAL COLLAPSE // 维度坍缩
+// 10 · core — constants, springs, renderer, camera, shared uniforms, lights
+// ───────────────────────────────────────────────────────────────────────────
+import * as THREE from 'three';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { Pass, FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
+
+const QS = new URLSearchParams(location.search);
+const SILENT = QS.has('silent');
+const DEG = Math.PI / 180;
+const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
+const lerp = (a, b, t) => a + (b - a) * t;
+const sstep = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+function mulberry(seed) { let a = seed >>> 0; return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+const rnd = mulberry(20261213);
+const rr = (a, b) => a + (b - a) * rnd();
+const pick = arr => arr[Math.floor(rnd() * arr.length) % arr.length];
+
+// ── Optics ────────────────────────────────────────────────────────────────
+// Dolly zoom: the frustum height H at the focal plane never changes.
+//   d = H / (2·tan(θ/2))
+// θ runs 1.8° → 68°. tan(θ/2) is interpolated geometrically so the camera
+// distance changes by a constant ratio per unit of phase (even-feeling zoom).
+const OPT = {
+  H: 10.0,                       // metres of world visible top-to-bottom at the subject
+  fov0: 1.8 * DEG, fov1: 68 * DEG,
+  t0: Math.tan(0.9 * DEG), t1: Math.tan(34 * DEG),
+};
+function solveDolly(p) {
+  const tanHalf = OPT.t0 * Math.pow(OPT.t1 / OPT.t0, clamp(p, 0, 1));
+  return { theta: 2 * Math.atan(tanHalf), dist: OPT.H / (2 * tanHalf), tanHalf };
+}
+
+// ── Critically damped spring (exact closed-form step, stable at any dt) ───
+class Spring {
+  constructor(x = 0, omega = 6) { this.x = x; this.v = 0; this.t = x; this.w = omega; }
+  step(dt) {
+    const w = this.w, d = this.x - this.t, e = Math.exp(-w * dt), k = (this.v + w * d) * dt;
+    this.x = this.t + (d + k) * e;
+    this.v = (this.v - w * k) * e;
+    return this.x;
+  }
+  snap(x) { this.x = this.t = x; this.v = 0; }
+}
+
+// ── Renderer ──────────────────────────────────────────────────────────────
+const canvas = document.getElementById('gl');
+let renderer;
+try {
+  renderer = new THREE.WebGLRenderer({ canvas, antialias: false, alpha: false, powerPreference: 'high-performance', stencil: false, depth: false });
+  if (!renderer.capabilities.isWebGL2) throw new Error('webgl2');
+} catch (e) {
+  document.getElementById('err').style.display = 'flex';
+  throw e;
+}
+renderer.toneMapping = THREE.NoToneMapping;          // ACES is done by hand in the final pass
+renderer.outputColorSpace = THREE.LinearSRGBColorSpace;
+renderer.autoClear = false;
+renderer.setClearColor(0x000000, 0);
+
+const Q = { scale: 1, maxPixels: 2.4e6, msaa: 4 };   // quality governor state
+function pixelRatioFor(w, h) {
+  const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+  return Math.max(0.5, Math.min(dpr, Math.sqrt(Q.maxPixels / Math.max(1, w * h))) * Q.scale);
+}
+
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(1.8, 1, 1, 2000);
+camera.layers.enableAll();
+const L_MAIN = 0, L_NOREFL = 1;                        // layer 1 is skipped by the mirror pass
+
+const HERO = new THREE.Vector3(0, 1.15, 0);            // wave origin: the protagonist's chest (follows him)
+// ── Shared uniforms (same objects referenced by every material) ───────────
+const NL = 10;                                         // neon / practical lights
+const U = {
+  uTime: { value: 0 }, uRainT: { value: 0 }, uP: { value: 0 },
+  uMirror: { value: 1 }, uFlat: { value: 1 }, uFocus: { value: 300 },
+  uRes: { value: new THREE.Vector2(1, 1) }, uEye: { value: new THREE.Vector3() },
+  uFlash: { value: 0 }, uGlitch: { value: 0 }, uInk: { value: 1 }, uBullet: { value: 0 },
+  uLPos: { value: [] }, uLCol: { value: [] }, uLDir: { value: [] },
+  uAmb: { value: new THREE.Color(0.0016, 0.004, 0.0055) },
+  uHazeA: { value: new THREE.Color(0.0022, 0.009, 0.013) },      // teal night air
+  uHazeB: { value: new THREE.Color(0.8, 0.21, 0.022) },         // sodium haze down the alley
+  uHazeDir: { value: new THREE.Vector3(0, 0.06, -1).normalize() },
+  uFog: { value: 0.0085 }, uScat: { value: 0.00021 },
+  tMirror: { value: null }, tAtlas: { value: null },
+  uWet: { value: 1 }, uFogStart: { value: 0 }, uWaveR: { value: 0 },
+  uHeroW: { value: HERO }, uRainV: { value: 1 },                 // where he is; signed rain speed (negative = falling upward)
+  uFold: { value: new THREE.Vector4(0, -99, 0, 0) },             // FLATLAND sphere: centre, radius
+  uCeil: { value: 1e4 },                                         // bird view cuts every building down to this height
+  tB: { value: null },                                           // per-building cut planes + slide (see 33-destroy)
+  uRainC: { value: new THREE.Vector2(0, -19) },                  // centre of the rain volume: ahead of the lens
+};
+
+// Practical lights: a pool for the whole district; the ten that matter most to the current view are live.
+// pos.w = range (m). dir = which way the fixture throws light
+// ((0,0,0) = omni). Colours are HDR radiant intensity; flicker is applied per frame.
+const LIGHTS = [
+  { p: [-7.6, 6.4, -8.0, 46], c: [1.00, 0.05, 0.42], i: 420, d: [0.25, -0.25, 1], f: 0.10 },   // hot magenta wall of neon, left
+  { p: [7.2, 5.2, -8.0, 44], c: [0.02, 0.82, 1.00], i: 340, d: [-0.25, -0.2, 1], f: 0.06 },    // cyan, right
+  { p: [-2.9, 4.6, -19, 34], c: [1.00, 0.06, 0.04], i: 250, d: [1, -0.3, 0.5], f: 0.35 },      // blood red, alley left
+  { p: [2.8, 6.5, -33, 40], c: [1.00, 0.52, 0.10], i: 280, d: [-1, -0.5, 0.4], f: 0.04 },      // sodium lamp, alley right
+  { p: [0, 14, -74, 150], c: [1.00, 0.34, 0.05], i: 2600, d: [0, -0.2, 1], f: 0.02 },          // far furnace glow
+  { p: [-5.9, 1.5, -8.1, 16], c: [0.20, 1.00, 0.42], i: 70, d: [0, 0, 1], f: 0.55 },          // sick green vending light
+  { p: [3.25, 2.75, -6.25, 13], c: [1.00, 0.03, 0.02], i: 30, d: [0, 0, 1], f: 0.0 },          // red "wait" signal
+  { p: [3.7, 7.8, -6.6, 30], c: [0.62, 0.78, 1.00], i: 190, d: [-0.2, -1, 0.3], f: 0.03 },     // cold street lamp
+  { p: [-2.7, 8.5, -52, 44], c: [0.55, 0.10, 1.00], i: 300, d: [1, -0.4, 0.6], f: 0.22 },      // violet, deep alley
+  { p: [11.5, 3.4, -8.1, 22], c: [1.00, 0.72, 0.30], i: 80, d: [0, -0.1, 1], f: 0.08 },       // warm shop spill
+  // south street
+  { p: [-3.4, 5.0, 20, 30], c: [1.00, 0.42, 0.08], i: 230, d: [1, -0.4, 0], f: 0.08 },        // lantern amber
+  { p: [3.6, 6.0, 38, 32], c: [0.05, 0.90, 0.75], i: 240, d: [-1, -0.4, 0], f: 0.12 },        // teal
+  { p: [-3.2, 4.2, 52, 26], c: [1.00, 0.10, 0.50], i: 200, d: [1, -0.3, 0.3], f: 0.30 },      // pink, dying
+  // plaza
+  { p: [0, 24, 102, 85], c: [0.55, 0.75, 1.00], i: 1500, d: [0, -0.35, -1], f: 0.03 },        // the terminal's cold wall of light
+  { p: [0, 9, 81, 40], c: [0.90, 0.15, 1.00], i: 380, d: [0, 0, 0], f: 0.15 },                // monument hologram
+  { p: [-24, 7, 70, 38], c: [1.00, 0.50, 0.10], i: 300, d: [1, -0.4, 0.2], f: 0.06 },
+  { p: [24, 8, 92, 38], c: [0.10, 1.00, 0.50], i: 260, d: [-1, -0.4, -0.2], f: 0.20 },
+  // near side of the avenue
+  { p: [-14, 6.5, 8.0, 40], c: [0.10, 0.50, 1.00], i: 320, d: [0.2, -0.3, -1], f: 0.07 },
+  { p: [15, 5.5, 8.0, 40], c: [1.00, 0.20, 0.10], i: 300, d: [-0.2, -0.3, -1], f: 0.10 },
+  // avenue west and east
+  { p: [-48, 7, -8.0, 46], c: [0.70, 0.20, 1.00], i: 560, d: [0, -0.3, 1], f: 0.10 },
+  { p: [-74, 6, 8.0, 46], c: [1.00, 0.75, 0.20], i: 520, d: [0, -0.3, -1], f: 0.05 },
+  { p: [-99, 16, 0, 90], c: [1.00, 0.10, 0.30], i: 1700, d: [1, -0.3, 0], f: 0.04 },          // west end wall
+  { p: [-62, 8, 6.9, 34], c: [0.62, 0.78, 1.00], i: 300, d: [0, -1, -0.3], f: 0.03 },         // cold street lamp, west
+  { p: [46, 7, 8.0, 46], c: [0.10, 1.00, 0.80], i: 540, d: [0, -0.3, -1], f: 0.10 },
+  { p: [72, 6.5, -8.0, 46], c: [1.00, 0.30, 0.60], i: 540, d: [0, -0.3, 1], f: 0.25 },
+  { p: [99, 16, 0, 90], c: [0.20, 0.60, 1.00], i: 1700, d: [-1, -0.3, 0], f: 0.04 },          // east end wall
+  { p: [62, 8, -6.9, 34], c: [0.62, 0.78, 1.00], i: 300, d: [0, -1, 0.3], f: 0.03 },          // cold street lamp, east
+];
+for (const l of LIGHTS) l.dn = new THREE.Vector3(...l.d).normalize();
+for (let k = 0; k < NL; k++) {
+  const l = LIGHTS[k];
+  U.uLPos.value.push(new THREE.Vector4(...l.p));
+  U.uLCol.value.push(new THREE.Vector3(l.c[0] * l.i, l.c[1] * l.i, l.c[2] * l.i));
+  U.uLDir.value.push(l.dn.clone());
+}
+const LSEL = LIGHTS.map((l, i) => i), LSC = new Float32Array(LIGHTS.length);
+const hash1 = x => { const s = Math.sin(x * 127.1) * 43758.5453; return s - Math.floor(s); };
+// Rank the pool by distance from the subject (less half the light's reach, plus a penalty for sitting
+// behind the lens) and fade each live light out before it would lose its slot, so nothing pops.
+function updateLights(t, glitch, over = 1, fx = 0, fz = 0, cam = null, dx = 0, dz = -1) {
+  for (let i = 0; i < LIGHTS.length; i++) {
+    const p = LIGHTS[i].p, along = cam ? (p[0] - cam.x) * dx + (p[2] - cam.z) * dz : 10;
+    LSC[i] = Math.hypot(p[0] - fx, p[2] - fz) - 0.5 * p[3] + 45 * sstep(4, -10, along);
+  }
+  LSEL.sort((a, b) => LSC[a] - LSC[b]);
+  const cut = LSC[LSEL[NL]];
+  for (let k = 0; k < NL; k++) {
+    const i = LSEL[k], l = LIGHTS[i];
+    let f = clamp((cut - LSC[i]) / 10, 0, 1);
+    if (l.f > 0) {
+      const a = hash1(Math.floor(t * 17) + i * 9.1), b = 0.5 + 0.5 * Math.sin(t * (2.1 + i) + i);
+      f *= 1 - l.f * (a > 0.82 ? 0.9 : 0.12 * b);         // buzz + rare drop-outs
+    }
+    f *= (1 - 0.75 * glitch * hash1(Math.floor(t * 31) + i * 3.3)) * over;
+    U.uLPos.value[k].set(l.p[0], l.p[1], l.p[2], l.p[3]); U.uLDir.value[k].copy(l.dn);
+    U.uLCol.value[k].set(l.c[0] * l.i * f, l.c[1] * l.i * f, l.c[2] * l.i * f);
+  }
+}
+// ───────────────────────────────────────────────────────────────────────────
+// 20 · GLSL shared chunks — projection (dolly + anamorphic flatten + mirror),
+//      lighting (GGX, 10 practicals), analytic volumetric fog, ink G-buffer.
+//
+// G-buffer layout (two HDR attachments + depth):
+//   oC.rgb  lit HDR colour            oC.a  ink overlay (additive sprites draw ink here)
+//   oA.rg   view-space normal xy      oA.b  ink tone 0..1 (0 paper → 1 solid sumi)
+//   oA.a    line id (any discontinuity becomes a drawn line)
+// ───────────────────────────────────────────────────────────────────────────
+const GLSL_NOISE = /* glsl */`
+float h11(float p){p=fract(p*.1031);p*=p+33.33;p*=p+p;return fract(p);}
+float h21(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
+vec2 h22(vec2 p){vec3 q=fract(vec3(p.xyx)*vec3(.1031,.1030,.0973));q+=dot(q,q.yzx+33.33);return fract((q.xx+q.yz)*q.zy);}
+float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
+  return mix(mix(h21(i),h21(i+vec2(1,0)),f.x),mix(h21(i+vec2(0,1)),h21(i+vec2(1,1)),f.x),f.y);}
+float fbm(vec2 p){float a=.5,s=0.;for(int i=0;i<4;i++){s+=a*vn(p);p=p*2.03+17.1;a*=.5;}return s;}
+`;
+
+// Vertex: every material projects through proj(). Three things happen there:
+//  1. uMirror=-1 reflects the world in the wet ground plane (and flips clip-y so
+//     triangle winding survives) — used by the planar-reflection pass.
+//  2. Anamorphic compensation lives in projectionMatrix itself (see flattenProjection
+//     in 70-main): its w row is blended from perspective (w = -z) toward the constant
+//     focal distance (w = d), which is an exact orthographic projection matching the
+//     perspective frustum at the focal plane. Still one projective matrix, so depth
+//     stays screen-linear and the depth buffer stays valid.
+const GLSL_VERT = /* glsl */`
+uniform float uMirror,uFlat,uFocus,uTime;
+uniform vec2 uRes;
+uniform vec3 uEye;
+out vec3 vW; out vec3 vN; out float vCw;
+vec4 proj(vec3 wp){
+  vec4 c=projectionMatrix*(viewMatrix*vec4(wp.x,wp.y*uMirror,wp.z,1.));
+  c.y*=uMirror;return c;
+}
+float pxW(float w){return 2.*w/(projectionMatrix[1][1]*uRes.y);}   // metres per pixel at clip-w
+`;
+
+const GLSL_FRAG = /* glsl */`
+layout(location=0) out vec4 oC;
+layout(location=1) out vec4 oA;
+uniform float uMirror,uTime,uFlash,uP,uGlitch,uFog,uScat,uWet,uFogStart,uWaveR;
+uniform vec3 uEye,uAmb,uHazeA,uHazeB,uHazeDir,uHeroW;
+uniform vec4 uFold;
+uniform vec4 uLPos[${NL}];
+uniform vec3 uLCol[${NL}];
+uniform vec3 uLDir[${NL}];
+in vec3 vW; in vec3 vN; in float vCw;
+const float PI=3.14159265;
+${GLSL_NOISE}
+vec3 gGath;                                   // un-shadowed light arriving at the point (for rims, rain)
+bool paper(vec3 P){return distance(P,uHeroW)>uWaveR*1.45+4.&&distance(P,uFold.xyz)>uFold.w+1.;}   // still ahead of the wavefront: skip all light
+float lAtt(int i,vec3 P,out vec3 L){
+  L=uLPos[i].xyz-P; float d2=dot(L,L); float d=sqrt(d2); L/=d;
+  float q=d/uLPos[i].w; q*=q; float win=clamp(1.-q*q,0.,1.);
+  float cone=dot(uLDir[i],uLDir[i])<.5?.6:smoothstep(-.3,.35,dot(-L,uLDir[i]));
+  return win*win*cone/(1.+d2);
+}
+vec3 lights(vec3 P,vec3 N,vec3 V,vec3 alb,float rough,float metal,float ao){
+  vec3 F0=mix(vec3(.04),alb,metal),dif=alb*(1.-metal);
+  float a=max(rough*rough,.0025),a2=a*a,nv=max(dot(N,V),1e-3);
+  float k=(rough+1.);k=k*k/8.;
+  gGath=vec3(0.);if(paper(P))return vec3(0.);
+  vec3 c=dif*uAmb*ao;
+  for(int i=0;i<${NL};i++){
+    vec3 L;float at=lAtt(i,P,L);
+    gGath+=uLCol[i]*at;
+    float nl=max(dot(N,L),0.);
+    if(nl*at<1e-6)continue;
+    vec3 Hh=normalize(L+V);float nh=max(dot(N,Hh),0.),vh=max(dot(V,Hh),0.);
+    float dn=nh*nh*(a2-1.)+1.;float D=a2/(PI*dn*dn);
+    float G=(nv/(nv*(1.-k)+k))*(nl/(nl*(1.-k)+k));
+    vec3 F=F0+(1.-F0)*pow(max(1.-vh,0.),5.);
+    c+=(dif/PI+min(D*G/(4.*nv*nl+1e-3),60.)*F)*uLCol[i]*at*nl*ao;
+  }
+  // lightning: one hard cold key from the sky
+  vec3 Lf=normalize(vec3(.35,.85,-.38));
+  c+=(dif*max(dot(N,Lf),0.)+F0*pow(max(dot(N,normalize(Lf+V)),0.),40./max(rough,.05)))*vec3(.62,.74,1.)*uFlash*3.2;
+  return c;
+}
+// Haze colour seen along a direction (also used as a cheap environment for glass)
+vec3 hazeEnv(vec3 rd){
+  float g=pow(max(dot(rd,uHazeDir),0.),9.);
+  float up=clamp(rd.y,0.,1.);
+  return mix(uHazeA*(1.-.7*up),uHazeB,g*(1.-up*.6))+vec3(.5,.62,1.)*uFlash*.6*(.3+up);
+}
+// Distance fog + closed-form single scattering from the practical lights:
+//   ∫ dt / |q + v t|²  =  [atan((T+b)/s) − atan(b/s)] / s
+vec3 fog(vec3 col,vec3 P){
+  if(paper(P))return col;
+  vec3 rd=P-uEye;float T=length(rd);rd/=T;
+  float T0=min(uFogStart,T);vec3 O=uEye+rd*T0;T-=T0;     // air only counts from where the 68° camera would stand
+  float tr=exp(-T*uFog);
+  vec3 ins=vec3(0.);
+  for(int i=0;i<${NL};i++){
+    vec3 q=O-uLPos[i].xyz;float b=dot(rd,q);float s=sqrt(max(dot(q,q)-b*b,.09));
+    ins+=uLCol[i]*(atan((T+b)/s)-atan(b/s))/s;
+  }
+  return col*tr+hazeEnv(rd)*(1.-tr)+ins*uScat;
+}
+float fogTr(vec3 P){return exp(-max(length(P-uEye)-uFogStart,0.)*uFog);}
+float cel(vec3 N){return 1.-smoothstep(-.12,.42,dot(N,normalize(vec3(-.5,.72,.48))));}
+vec4 aux(vec3 N,float tone,float id){vec3 n=normalize(mat3(viewMatrix)*N);return vec4(n.xy*.5+.5,clamp(tone,0.,1.),id);}
+`;
+
+// Material factory: all share the U uniform objects by reference.
+function mat(vs, fs, extra = {}, opts = {}) {
+  return new THREE.ShaderMaterial({
+    glslVersion: THREE.GLSL3,
+    uniforms: Object.assign({}, U, extra),
+    vertexShader: GLSL_VERT + vs,
+    fragmentShader: GLSL_FRAG + fs,
+    ...opts,
+  });
+}
+// Blend presets that keep the G-buffer coherent (see layout note above).
+const BLEND_ADD = {       // rgb += src.rgb, ink overlay += src.a, aux untouched when oA = 0
+  transparent: true, depthWrite: false, blending: THREE.CustomBlending,
+  blendEquation: THREE.AddEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor,
+  blendSrcAlpha: THREE.OneFactor, blendDstAlpha: THREE.OneFactor,
+};
+const BLEND_OVER = {      // premultiplied over for colour, full overwrite for aux (oA.a = 1)
+  transparent: true, depthWrite: true, blending: THREE.CustomBlending,
+  blendEquation: THREE.AddEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
+  blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneMinusSrcAlphaFactor,
+};
+// ───────────────────────────────────────────────────────────────────────────
+// 21 · Solid materials — façade (interior-mapped windows) and generic props
+// ───────────────────────────────────────────────────────────────────────────
+// Two variants of one shader: intact buildings take the plain path (no discard, so the GPU can still
+// reject hidden fragments before shading them); a building moves to the CUT variant the moment it is sliced.
+const mkFacade = cut => mat(/* glsl */`
+in vec3 aSize; in vec4 aStyle; in vec3 aTint; in float aSeed; in float aB; in float aPart;
+uniform sampler2D tB; uniform float uCeil;
+out vec3 vL; out vec4 vSt; out vec3 vTint; out float vSeed; out vec3 vSz; out vec3 vR;
+flat out vec4 vP1; flat out vec4 vP2; flat out vec4 vPc; flat out vec3 vCut;      // two settled cuts, the live cut, (part, heat, dissolve)
+void main(){
+  ivec2 bi=ivec2(0,int(aB));
+  vP1=texelFetch(tB,bi,0);vP2=texelFetch(tB,bi+ivec2(1,0),0);vPc=texelFetch(tB,bi+ivec2(2,0),0);
+  vec4 sl=texelFetch(tB,bi+ivec2(3,0),0);
+  vCut=vec3(aPart,sl.w,texelFetch(tB,bi+ivec2(4,0),0).x);
+  vec4 wp=modelMatrix*instanceMatrix*vec4(position,1.);
+  wp.y=min(wp.y,uCeil);                                 // bird view: every building is cut away above the ground floor
+  vR=wp.xyz;                                            // rest position: cut planes are tested here
+  bool isCut=vP1.w<1e5||vPc.w<1e5;
+#ifdef CUT
+  if(!isCut||(aPart>.5&&vPc.w>1e5)){gl_Position=vec4(2.,2.,2.,1.);return;}
+  if(aPart>.5)wp.xyz+=sl.xyz;                           // copy 2 of a cut building is its sliced-off top
+#else
+  if(isCut){gl_Position=vec4(2.,2.,2.,1.);return;}
+#endif
+  vW=wp.xyz; vN=normal;
+  vL=vec3(position.x*aSize.x,min((position.y+.5)*aSize.y,uCeil),position.z*aSize.z);
+  vSt=aStyle; vTint=aTint; vSeed=aSeed; vSz=aSize;
+  gl_Position=proj(vW); vCw=gl_Position.w;
+}`, /* glsl */`
+in vec3 vL; in vec4 vSt; in vec3 vTint; in float vSeed; in vec3 vSz; in vec3 vR;
+flat in vec4 vP1; flat in vec4 vP2; flat in vec4 vPc; flat in vec3 vCut;
+uniform float uCeil;
+vec3 roomCol(float h){
+  return h<.34?vec3(1.,.56,.22):h<.56?vec3(.46,1.,.7):h<.72?vec3(.26,.48,1.):h<.86?vec3(1.,.1,.48):vec3(1.,.8,.55);
+}
+void main(){
+#ifdef CUT
+  float d1=dot(vR,vP1.xyz)-vP1.w,d2=dot(vR,vP2.xyz)-vP2.w,dc=dot(vR,vPc.xyz)-vPc.w;
+  if(d1>0.||d2>0.)discard;
+  if(vCut.x<.5){if(dc>0.)discard;}
+  else if(dc<=0.||h21(floor(vR.xy*2.2)+floor(vR.z*2.2)*7.3)<vCut.z)discard;           // the fallen top crumbles away
+  // the fresh cut glows like a thin film cooling
+  vec3 glow=(.5+.5*cos(6.28318*(dc*.6+uTime*.3+vec3(0.,.33,.67)))+vec3(1.,.7,.45))*vCut.y*exp(-abs(dc)*1.6)*7.;
+#else
+  vec3 glow=vec3(0.);
+#endif
+  vec3 N=normalize(vN),V=normalize(uEye-vW);
+#ifdef CUT
+  if(!gl_FrontFacing){                                  // inside of a sliced shell: bare slabs
+    if(vP1.w>1e5&&vPc.w>1e5)discard;
+    float sl=step(.9,fract(vL.y/vSt.x));
+    vec3 ci=lights(vW,-N,V,vec3(.03,.03,.034)*(1.+2.*sl),.8,0.,.6)+glow;
+    oC=vec4(fog(ci,vW),0.);oA=aux(-N,.74+.2*sl,fract(vSeed*3.1+.5+sl*.2));return;
+  }
+#endif
+  vec3 col;float tone,id;
+  if(N.y>.5){                                           // roof
+    float n=fbm(vL.xz*.5+vSeed*31.);
+    col=lights(vW,N,V,vec3(.02+.03*n),.45,0.,1.);
+    tone=.06;id=fract(vSeed*7.31+.11);
+    if(vL.y>uCeil-.02){                                 // bird view: the cut-away plan, slate with a cold outline
+      vec2 ed=vSz.xz*.5-abs(vL.xz);float rim=1.-smoothstep(0.,.45,min(ed.x,ed.y));
+      col=vec3(.016,.02,.027)*(.7+.6*n)+rim*vec3(.03,.1,.14);tone=.5;
+    }
+  }else if(N.y<-.5){col=vec3(0.);tone=1.;id=0.;}
+  else{
+    bool xf=abs(N.x)>.5;
+    vec3 T=xf?vec3(0.,0.,-sign(N.x)):vec3(sign(N.z),0.,0.);
+    float fw=xf?vSz.z:vSz.x;
+    float u=dot(vL,T)+fw*.5,v=vL.y;
+    float fh=vSt.x,nb=max(1.,floor(fw/vSt.y+.5)),bw=fw/nb;
+    vec2 g=vec2(u/bw,v/fh),cell=floor(g),f=fract(g);
+    float hs=h21(cell+vSeed*91.7+(xf?3.3:0.)),hs2=h21(cell*1.7+vSeed*13.1+5.);
+    bool gf=cell.y<.5,par=v>vSz.y-1.;
+    float ww=vSt.z;
+    vec2 w0=gf?vec2(.07,0.):vec2(.5-ww*.5,.26),w1=gf?vec2(.93,.78):vec2(.5+ww*.5,.86);
+    // tangent-space view vector → parallax for the window recess and the room behind it
+    vec3 Vt=vec3(dot(V,T),V.y,max(dot(V,N),.04));
+    vec2 sh=-Vt.xy/Vt.z;
+    float rec=gf?.10:.30;
+    vec2 f1=f+sh*rec/vec2(bw,fh);
+    bool inW=!par&&f.x>w0.x&&f.x<w1.x&&f.y>w0.y&&f.y<w1.y;
+    bool glass=inW&&f1.x>w0.x&&f1.x<w1.x&&f1.y>w0.y&&f1.y<w1.y;
+    float streak=fbm(vec2(u*1.9+vSeed*9.,v*.11)),grime=fbm(vec2(u,v)*.8+vSeed*3.);
+    vec3 alb=vTint*(.5+.6*grime)*(.62+.38*streak);
+    float sill=step(f.y,w0.y)*step(w0.y-.035,f.y)*step(w0.x-.03,f.x)*step(f.x,w1.x+.03)*(gf?0.:1.);
+    float slab=step(.955,f.y);
+    float ao=(1.-.5*smoothstep(.86,.955,f.y)*(1.-slab))*(.5+.5*smoothstep(0.,2.5,v));
+    alb*=1.+.5*slab+.35*sill;
+    float wet=uWet*(.35+.65*streak);
+    if(!inW){
+      col=lights(vW,N,V,alb*(1.-.35*wet),mix(.7,.26,wet),0.,ao);
+      tone=.03+.46*cel(N);
+      id=fract(vSeed*3.7+cell.y*.137+(fract(vSeed*5.3)>.5&&!gf?cell.x*.071:0.)+slab*.31+sill*.17+(par?.53:0.));
+    }else{
+      bool lit=gf?hs2<.6:hs2<vSt.w*.7;
+      vec3 rc=gf?mix(roomCol(hs),vec3(1.,.8,.55),.62)*2.5:roomCol(hs)*mix(.5,2.,fract(hs2*7.7));
+      if(hs>.56&&hs<.72)rc*=.5+.5*vn(vec2(uTime*7.+hs*90.,hs*7.));       // television flicker
+      if(!glass){                                         // jamb of the recessed opening
+        col=lights(vW,N,V,alb*.45,.65,0.,.45)+(lit?rc*.035:vec3(0.));
+        tone=.64;id=hs*.9+.05;
+      }else{                                              // interior mapping: a lit box behind every pane
+        float D=gf?5.5:3.6;
+        vec3 ro=vec3(f1.x*bw,f1.y*fh,0.),rd=vec3(-Vt.xy,-Vt.z);
+        float tx=abs(rd.x)<1e-5?1e9:(rd.x>0.?bw-ro.x:-ro.x)/rd.x;
+        float ty=abs(rd.y)<1e-5?1e9:(rd.y>0.?fh-ro.y:-ro.y)/rd.y;
+        float tz=-D/rd.z;
+        float t=min(tx,min(ty,tz));vec3 hp=ro+rd*t;
+        vec3 ic;
+        if(t==tz){
+          vec2 q=vec2(hp.x/bw,hp.y/fh);
+          float blk=step(.55,h21(floor(vec2(q.x*4.,q.y*3.))+hs*17.))*step(q.y,.62);
+          ic=rc*(.55-.32*blk)*(.55+.45*q.y);
+          if(gf){float it=h21(floor(vec2(q.x*16.,q.y*5.))+hs*31.);ic=rc*(.2+.95*it*step(.14,fract(q.y*5.)))*(.45+.55*q.y);}
+        }else if(t==ty){
+          ic=rd.y>0.?rc*(.45+1.7*smoothstep(.35,0.,abs(fract(hp.z*.5)-.5))):rc*.2;
+        }else ic=rc*.32;
+        ic*=exp(hp.z*.22)*(lit?1.:.012);
+        float bl=0.,slat=floor(f1.y*fh*6.);
+        if(!gf){
+          if(hs>.5){float cov=step(w1.y-(w1.y-w0.y)*(.3+.7*h21(cell+9.)),f1.y);bl=cov*step(.36,fract(f1.y*fh*6.))*.86;}
+          else if(hs2>.55)bl=step(f1.x,w0.x+(w1.x-w0.x)*.42)*.72;
+        }
+        ic*=1.-bl;
+        if(gf)ic*=1.-.92*step(abs(fract(f1.x*3.+.5)-.5),.022);
+        vec3 gl=lights(vW,N,V,vec3(0.),.1,0.,1.);
+        float fr=.04+.96*pow(max(1.-Vt.z,0.),5.);
+        col=ic*(1.-fr)+gl+fr*hazeEnv(reflect(-V,N))*.5;
+        tone=lit?bl*.4:(gf?.66:(hs<.55?1.:.7));
+        id=fract(hs*.9+.05+(bl>0.?slat*.0137:0.));
+      }
+    }
+  }
+  oC=vec4(fog(col+glow,vW),0.);oA=aux(N,tone,id);
+}`, {}, cut ? { side: THREE.DoubleSide, defines: { CUT: 1 } } : {});
+const facadeMat = mkFacade(false), facadeCutMat = mkFacade(true);
+
+// Generic lit prop. Instanced (aCol / aPar per instance) or single mesh (uCol / uPar).
+//   par = (ink tone, emissive gain (<0 blinks), roughness, metalness)
+const PROP_VS = /* glsl */`
+#ifdef USE_INSTANCING
+in vec3 aCol; in vec4 aPar; in float aB;      // aB: the building this prop hangs on (-1 = free-standing)
+uniform sampler2D tB; uniform float uCeil;
+#else
+uniform vec3 uCol; uniform vec4 uPar; uniform float uId;
+#endif
+uniform vec4 uFlut;      // cloth flutter: amplitude, y where it starts, y where it is full, phase
+uniform vec2 uThin;      // thin wires: (true radius, minimum radius in pixels)
+out vec3 vCol; out vec4 vPar; out float vId;
+void main(){
+  vec3 p=position;
+  float fl=clamp((uFlut.y-p.y)/max(uFlut.y-uFlut.z,1e-3),0.,1.);fl=fl*fl*uFlut.x;
+  p.x+=fl*sin(uTime*1.7+p.y*3.+uFlut.w);p.z+=fl*.7*sin(uTime*1.3+p.y*2.3+1.7+uFlut.w);
+#ifdef USE_INSTANCING
+  mat4 m=modelMatrix*instanceMatrix;vCol=aCol;vPar=aPar;vId=h11(float(gl_InstanceID)*1.713+3.1);
+#else
+  mat4 m=modelMatrix;vCol=uCol;vPar=uPar;vId=uId;
+#endif
+  vec4 wp=m*vec4(p,1.);
+#ifdef USE_INSTANCING
+  if(aB>-.5){                                           // share the fate of the building: vanish above a settled cut, ride the sliding top
+    ivec2 bi=ivec2(0,int(aB));vec3 o=m[3].xyz;
+    vec4 q1=texelFetch(tB,bi,0),q2=texelFetch(tB,bi+ivec2(1,0),0),qc=texelFetch(tB,bi+ivec2(2,0),0);
+    if(o.y>uCeil+.6||dot(o,q1.xyz)>q1.w||dot(o,q2.xyz)>q2.w){gl_Position=vec4(2.,2.,2.,1.);return;}
+    if(dot(o,qc.xyz)>qc.w){
+      if(texelFetch(tB,bi+ivec2(4,0),0).x>.55){gl_Position=vec4(2.,2.,2.,1.);return;}
+      wp.xyz+=texelFetch(tB,bi+ivec2(3,0),0).xyz;
+    }
+  }
+#endif
+  vN=normalize(mat3(m)*normal);
+  vec4 c=proj(wp.xyz);
+  if(uThin.y>0.){wp.xyz+=vN*max(0.,uThin.y*pxW(c.w)-uThin.x);c=proj(wp.xyz);}   // never thinner than a pen line
+  vW=wp.xyz;gl_Position=c;vCw=c.w;
+}`;
+const PROP_FS = /* glsl */`
+in vec3 vCol; in vec4 vPar; in float vId;
+uniform float uRim;
+void main(){
+  vec3 N=normalize(vN);if(!gl_FrontFacing)N=-N;
+  vec3 V=normalize(uEye-vW);
+  float n=vn(vW.xz*3.1+vW.y*2.3);
+  float wet=uWet*.5;
+  vec3 col=lights(vW,N,V,vCol*(.78+.44*n),mix(vPar.z,vPar.z*.55,wet),vPar.w,1.);
+  float em=vPar.y<0.?-vPar.y*step(.62,fract(uTime*.45+vId*7.)):vPar.y;
+  col+=vCol*em;
+  float rim=pow(1.-max(dot(N,V),0.),3.2);
+  col+=(gGath*.11+hazeEnv(-V)*.9)*rim*uRim;             // back-lit silhouette edge
+  float tone=vPar.x>=.9?1.:vPar.x+.4*cel(N);
+  oC=vec4(fog(col,vW),0.);oA=aux(N,tone,vId);
+}`;
+function propMat(o = {}) {
+  return mat(GLSL_NOISE + PROP_VS, PROP_FS, {
+    uCol: { value: new THREE.Color(...(o.col || [0.05, 0.05, 0.055])) },
+    uPar: { value: new THREE.Vector4(...(o.par || [0.2, 0, 0.5, 0])) },
+    uId: { value: o.id ?? Math.random() },
+    uFlut: { value: new THREE.Vector4(...(o.flut || [0, 0, -1, 0])) },
+    uThin: { value: new THREE.Vector2(...(o.thin || [0, 0])) },
+    uRim: { value: o.rim ?? 0 },
+  }, { side: o.side ?? THREE.FrontSide });
+}
+// ───────────────────────────────────────────────────────────────────────────
+// 22 · Emissive / translucent materials — neon signs, holograms, sky,
+//      vinyl umbrella canopy, volumetric light shafts
+// ───────────────────────────────────────────────────────────────────────────
+const SIGN_VS = /* glsl */`
+in vec4 aUV; in vec3 aCol; in vec4 aFx; in float aB;   // aFx = (phase, style, intensity, ink invert) · aB = host building
+uniform sampler2D tB; uniform float uCeil;
+out vec2 vUv; out vec2 vQ; out vec2 vS; out vec3 vCol; out vec4 vFx; out float vId;
+void main(){
+  mat4 m=modelMatrix*instanceMatrix;
+  vec4 wp=m*vec4(position,1.);
+  if(aB>-.5){
+    ivec2 bi=ivec2(0,int(aB));vec3 o=m[3].xyz;
+    vec4 q1=texelFetch(tB,bi,0),q2=texelFetch(tB,bi+ivec2(1,0),0),qc=texelFetch(tB,bi+ivec2(2,0),0);
+    if(o.y>uCeil+.6||dot(o,q1.xyz)>q1.w||dot(o,q2.xyz)>q2.w){gl_Position=vec4(2.,2.,2.,1.);return;}
+    if(dot(o,qc.xyz)>qc.w){
+      if(texelFetch(tB,bi+ivec2(4,0),0).x>.55){gl_Position=vec4(2.,2.,2.,1.);return;}
+      wp.xyz+=texelFetch(tB,bi+ivec2(3,0),0).xyz;
+    }
+  }
+  vW=wp.xyz;vN=normalize(mat3(m)*normal);
+  vQ=uv;vUv=aUV.xy+uv*aUV.zw;vS=aUV.zw;vCol=aCol;vFx=aFx;vId=h11(float(gl_InstanceID)*2.31+.7);
+  gl_Position=proj(vW);vCw=gl_Position.w;
+}`;
+const signMat = mat(GLSL_NOISE + SIGN_VS, /* glsl */`
+in vec2 vUv; in vec2 vQ; in vec2 vS; in vec3 vCol; in vec4 vFx; in float vId;
+uniform sampler2D tAtlas;
+void main(){
+  vec3 N=normalize(vN),V=normalize(uEye-vW);
+  vec4 a=texture(tAtlas,vUv);float gl=a.r,bd=a.g;
+  float halo=texture(tAtlas,vUv,3.5).r;
+  float ph=vFx.x;
+  float fl=1.-.82*step(.78,ph)*step(h11(floor(uTime*24.)+ph*91.),.3);      // one sign in five has a dying tube
+  fl*=.92+.08*sin(uTime*(50.+ph*20.));
+  fl*=1.-uGlitch*step(.45,h11(floor(uTime*40.)+ph*13.));
+  float I=vFx.z*fl;vec3 col;float tone;
+  if(vFx.y<.5){                                           // glass tubes on a dark board
+    vec3 tube=mix(vCol,vec3(1.),.4*gl*gl);
+    col=tube*gl*I*2.4+vCol*(halo*.55+bd*.9)*I+lights(vW,N,V,vec3(.012),.3,0.,1.)*(1.-gl);
+    tone=vFx.w>.5?1.-max(gl,bd):max(gl,bd);
+  }else{                                                  // back-lit acrylic box
+    float un=.72+.28*vn(vQ*vec2(3.,9.)+ph*40.);
+    col=vCol*I*(1.-.94*gl)*un*(1.-.5*bd);
+    tone=vFx.w>.5?1.-gl:max(gl,bd);
+  }
+  oC=vec4(fog(col,vW),0.);oA=aux(N,tone,vId);
+}`);
+
+const holoMat = mat(GLSL_NOISE + SIGN_VS, /* glsl */`
+in vec2 vUv; in vec2 vQ; in vec2 vS; in vec3 vCol; in vec4 vFx; in float vId;
+uniform sampler2D tAtlas;
+void main(){
+  float ph=vFx.x;
+  float sc=.55+.45*sin(vQ.y*260.-uTime*7.);
+  float gx=(h11(floor(vQ.y*40.)+floor(uTime*9.))-.5)*.05*step(.84,h11(floor(uTime*5.)+ph*7.))
+          +uGlitch*.08*(h11(floor(vQ.y*23.)+floor(uTime*30.))-.5);
+  float r=texture(tAtlas,vUv+vec2(gx+.022,0.)*vS).r;
+  float g=texture(tAtlas,vUv+vec2(gx,0.)*vS).r;
+  float b=texture(tAtlas,vUv+vec2(gx-.022,0.)*vS).r;
+  vec3 c=vec3(r,g,b)*vCol*vFx.z*sc*(.8+.2*sin(uTime*3.+ph*9.));
+  c+=vCol*texture(tAtlas,vUv,4.).r*.3*vFx.z;
+  c*=smoothstep(0.,.05,vQ.y)*smoothstep(1.,.95,vQ.y)*(1.-uGlitch*.6)*fogTr(vW);
+  oC=vec4(c,g*.45);oA=vec4(0.);
+}`, {}, { ...BLEND_ADD, side: THREE.DoubleSide });
+
+const skyMat = mat(/* glsl */`
+void main(){vW=position;vN=normal;gl_Position=proj(vW);vCw=gl_Position.w;}`, /* glsl */`
+void main(){
+  vec3 rd=normalize(vW-uEye);
+  vec3 c=hazeEnv(rd);
+  vec2 cu=rd.xz/max(rd.y+.22,.05);
+  float cl=fbm(cu*1.3+uTime*.008);
+  c+=(uHazeB*.03+vec3(.16,.015,.09)*.06)*cl*cl*smoothstep(-.05,.35,rd.y);     // clouds lit from below by the city
+  c+=vec3(.55,.7,1.)*uFlash*3.*smoothstep(.3,.75,fbm(cu*.6+3.))*smoothstep(0.,.25,rd.y);
+  oC=vec4(c,0.);oA=vec4(.5,.5,0.,0.);
+}`, {}, { side: THREE.BackSide, depthWrite: false });
+
+// Translucent vinyl: premultiplied "over" for colour, hard overwrite for the ink buffer,
+// so the canopy is a drawn white shape on paper and a light-catching film in 3D.
+const canopyMat = mat(/* glsl */`
+out vec2 vQ;
+void main(){
+  vec4 wp=modelMatrix*vec4(position,1.);vW=wp.xyz;vN=normalize(mat3(modelMatrix)*normal);vQ=uv;
+  gl_Position=proj(vW);vCw=gl_Position.w;
+}`, /* glsl */`
+in vec2 vQ;
+void main(){
+  vec3 N=normalize(vN);if(!gl_FrontFacing)N=-N;
+  vec3 V=normalize(uEye-vW);float nv=max(dot(N,V),0.);
+  float rib=1.-smoothstep(.006,.02,abs(fract(vQ.x*8.+.5)-.5));
+  float hem=smoothstep(.95,.985,vQ.y);
+  vec2 bp=vec2(vQ.x*70.,vQ.y*30.),bi=floor(bp);
+  float bead=smoothstep(.2,.06,length(fract(bp)-.5-(h22(bi)-.5)*.5))*step(.5,h21(bi+3.));   // beaded rain
+  vec3 spec=lights(vW,N,V,vec3(0.),.13,0.,1.);
+  float fr=pow(1.-nv,2.4);
+  vec3 c=spec*(1.+2.5*bead)+gGath*.011*(.55+.45*nv)*vec3(.92,.97,1.)+hazeEnv(reflect(-V,N))*fr*.55;
+  c+=gGath*.02*rib;
+  c*=fogTr(vW);
+  float a=clamp(.08+.5*fr+rib*.6+hem*.5+bead*.22,0.,.92);
+  oC=vec4(c,a);
+  oA=vec4(aux(N,max(rib,hem)*.95,.37).rgb,1.);
+}`, {}, { ...BLEND_OVER, side: THREE.DoubleSide });
+
+// God rays: soft-edged cones, brightest where the view grazes the axis.
+const rayMat = mat(/* glsl */`
+in vec4 aCol; out vec4 vCol; out float vT;
+void main(){
+  mat4 m=modelMatrix*instanceMatrix;
+  vec4 wp=m*vec4(position,1.);vW=wp.xyz;
+  vN=normalize(transpose(inverse(mat3(m)))*normal);
+  vCol=aCol;vT=.5-position.y;
+  gl_Position=proj(vW);vCw=gl_Position.w;
+}`, /* glsl */`
+in vec4 vCol; in float vT;
+void main(){
+  vec3 N=normalize(vN),V=normalize(uEye-vW);
+  float soft=pow(abs(dot(N,V)),2.4);
+  float fall=pow(max(1.-vT,0.),1.5)*smoothstep(0.,.05,vT);
+  float n=.55+.45*fbm(vec2(vW.x*.7+vW.z*.5,vW.y*.45-uTime*.22));
+  float st=.8+.2*vn(vec2((vW.x+vW.z)*13.,vW.y*1.4+uTime*5.));               // rain crossing the beam
+  vec3 c=vCol.rgb*vCol.a*soft*fall*n*st*fogTr(vW);
+  oC=vec4(c,0.);oA=vec4(0.);
+}`, {}, { ...BLEND_ADD, side: THREE.DoubleSide });
+// ───────────────────────────────────────────────────────────────────────────
+// 23 · Wet world — asphalt with puddles, normal-mapped ripples and planar
+//      reflection; instanced rain streaks; splash rings
+// ───────────────────────────────────────────────────────────────────────────
+const groundMat = mat(/* glsl */`
+out float vK;
+void main(){
+  vec4 wp=modelMatrix*vec4(position,1.);vW=wp.xyz;vN=vec3(0.,1.,0.);
+  gl_Position=proj(vW);vCw=gl_Position.w;vK=projectionMatrix[1][1]/vCw;
+}`, /* glsl */`
+in float vK;
+uniform sampler2D tMirror; uniform float uRainT; uniform vec2 uRes;
+// One raindrop ring per grid cell: an expanding, decaying sine wavelet.
+// Returns the surface gradient, i.e. the xz tilt of the water normal.
+vec2 ripple(vec2 p,float sc,float seed){
+  p*=sc;vec2 i=floor(p),f=fract(p)-.5;
+  vec2 o=(h22(i+seed)-.5)*.3;
+  float ph=fract(uRainT*(.55+.5*h21(i+seed*3.))+h21(i-seed));
+  vec2 d=f-o;float r=length(d)+1e-4;
+  float w=(r-ph*.42)*30.;
+  float env=exp(-w*w*.3)*(1.-ph)*(1.-ph)*smoothstep(.5,.38,r);
+  return d/r*cos(w*1.5)*env;
+}
+float disc(vec2 p,vec2 c,float r){return step(length(p-c),r);}
+void main(){
+  vec3 V=normalize(uEye-vW);vec2 p=vW.xz;float dV=length(vW-uEye);
+  bool ave=abs(p.y)<6.,alley=abs(p.x)<3.2&&p.y<-5.9,sst=abs(p.x)<3.9&&p.y>5.9&&p.y<58.,road=ave||alley||sst;
+  bool plz=abs(p.x)<26.&&p.y>=58.&&p.y<104.;
+  float n1=fbm(p*.9),n2=vn(p*22.);
+  vec3 alb=road?vec3(.014+.012*n1+.010*n2):vec3(.048,.046,.043)*(.65+.55*n1);
+  float rough=road?.36:.48,gid=road?.11:.29,metal=0.;
+  if(!road){                                              // paving slabs
+    vec2 t=p/vec2(.6,.3);t.x+=.5*floor(t.y);vec2 tf=fract(t);
+    float jw=max(fwidth(t.x),fwidth(t.y));
+    float joint=(1.-smoothstep(.02,.07,min(min(tf.x,1.-tf.x),min(tf.y,1.-tf.y))))*(1.-smoothstep(.12,.35,jw));
+    alb*=1.-.6*joint;
+    float curb=step(abs(abs(p.y)-6.08),.09);alb=mix(alb,vec3(.09),curb);gid+=curb*.13;
+    if(plz){float pr=length(p-vec2(0.,81.)),ring=step(.9,fract(pr*.25))+step(abs(pr-4.2),.12);   // plaza: rings of dark stone around the monument
+      alb=mix(alb*1.25,vec3(.012),min(ring,1.));gid+=min(ring,1.)*.19;}
+  }
+  // paint
+  float fz=fwidth(p.y/.9),fx=fwidth(p.x/.9);
+  float zr=step(abs(p.x),2.6)*step(abs(p.y),5.3),zr2=step(abs(p.x),2.9)*step(abs(abs(p.y)-7.3),1.05);
+  float zf=1.-smoothstep(.3,.5,fz),zf2=1.-smoothstep(.3,.5,fx);
+  float zb=zr*step(.5,fract(p.y/.9+.25))*zf,zb2=zr2*step(.5,fract(p.x/.9+.25))*zf2;
+  float edg=step(abs(abs(p.y)-5.5),.07)*step(3.5,abs(p.x));
+  float ctr=step(abs(p.y),.07)*step(3.7,abs(p.x))*step(.45,fract(p.x/6.));
+  float stp=step(abs(p.x-4.15),.2)*step(-5.4,p.y)*step(p.y,-.2)+step(abs(p.x+4.15),.2)*step(.2,p.y)*step(p.y,5.4);
+  float mk=road?max(max(zb,zb2),max(edg,max(ctr,stp))):0.;
+  float wear=smoothstep(.22,.6,fbm(p*3.)+.15*n2);
+  alb=mix(alb,vec3(.5,.51,.5),mk*(.3+.7*wear));
+  float mh=road?max(disc(p,vec2(1.75,3.1),.42),max(disc(p,vec2(-1.3,-15.),.42),disc(p,vec2(.9,-31.),.42))):0.;
+  alb=mix(alb,vec3(.06,.055,.05),mh);metal=mh*.85;
+  // standing water: low-frequency noise mask, pooled away from fresh paint and covers
+  float pn=fbm(p*.33+7.)+.33*vn(p*1.3)-.06*mk-(road?0.:.1)-mh;
+  float pud=smoothstep(.71,.78,pn);
+  // normal: raindrop ripples (strong on water, faint on tarmac) + wet micro-grain
+  vec2 rg=ripple(p,1.9,1.)+ripple(p+3.7,1.27,5.)+ripple(p-9.1,.83,9.)+.6*ripple(p+17.3,3.1,13.);
+  vec2 mic=vec2(vn(p*33.),vn(p*33.+40.))-.5;
+  vec2 mic2=vec2(vn(p*7.+9.),vn(p*7.+70.))-.5;
+  float lodf=1./(1.+dV*.035);
+  vec2 nxz=(rg*mix(.09,.95,pud)+mic*mix(.3,.004,pud)+mic2*mix(.14,.014,pud))*lodf;
+  vec3 N=normalize(vec3(nxz.x,1.,nxz.y));
+  rough=mix(rough,.025,pud);alb*=mix(1.,.5,pud);
+  vec3 col=lights(vW,N,V,alb,rough,metal,1.);
+  // planar reflection, bent by the same normal, blurred by roughness
+  vec2 suv=gl_FragCoord.xy/uRes;
+  vec2 ruv=vec2(suv.x,1.-suv.y)+nxz*vec2(uRes.y/uRes.x,1.)*1.6*vK;
+  vec3 refl=textureLod(tMirror,ruv,mix(4.6,0.,pud)+rough*2.5+mk*2.).rgb;
+  float nv=max(dot(N,V),0.),F=.02+.98*pow(1.-nv,5.);
+  col+=refl*F*mix(.26,1.,pud)*(1.-.55*mk)*uWet;
+  col+=refl*pud*.035;                                       // a little glow even looking straight down into a puddle
+  // ink: outlines for paint / water / covers, dashed reflection strokes in the puddles
+  float zany=max(zr,zr2);
+  gid+=(max(edg,max(ctr,stp))>.3?.23:0.)+(pud>.5&&zany<.5?.41:0.)+mh*.07+zany*.05;
+  float sp=p.y/max(fwidth(p.y)*7.,1e-4),band=floor(sp);
+  float dash=pud*step(.68,vn(vec2(p.x*1.1+band*7.3,band*.71)))*step(.66,fract(sp))*step(.5,h11(band*.37+3.));
+  oC=vec4(fog(col,vW),0.);float zi=step(.5,fract(p.y/1.8+.125));
+  float ztone=road?max(zr*mix(.5,1.-zi,1.-smoothstep(.3,.5,fz*.5)),zr2*mix(.5,1.-zb2,zf2))*.97:0.;
+  oA=aux(vec3(0.,1.,0.),max(dash*.95*(1.-zany),ztone),gid);
+}`);
+
+const RAIN_COMMON = /* glsl */`
+uniform float uRainT,uBullet,uWaveR,uFlash,uRainV;
+uniform vec3 uHeroW; uniform vec4 uFold; uniform vec2 uRainC;
+uniform vec4 uLPos[${NL}]; uniform vec3 uLCol[${NL}];
+vec3 gather(vec3 p){vec3 g=vec3(0.);
+  for(int i=0;i<${NL};i++){vec3 L=uLPos[i].xyz-p;float d2=dot(L,L),q=d2/(uLPos[i].w*uLPos[i].w);g+=uLCol[i]*clamp(1.-q*q,0.,1.)/(1.+d2);}
+  return g;}
+float inkAt(vec3 p){float s=(uWaveR-length(p-uHeroW))/(1.2+.1*uWaveR);float i=1.-smoothstep(0.,.6,s);
+  float f=smoothstep(0.,.5,uFold.w-length(p-uFold.xyz))*step(.02,uFold.w);return mix(i,1.-i,f);}
+`;
+// 5200 streaks. On paper: sparse, static, diagonal pen strokes. Behind the wave:
+// falling drops stretched by a 1/38 s shutter, lit by whatever neon they pass.
+const rainMat = mat(GLSL_NOISE + RAIN_COMMON + /* glsl */`
+in vec4 aSeed; out vec2 vQ; out vec3 vCol; out float vInk;
+void main(){
+  vec3 box=vec3(46.,28.,66.),org=vec3(uRainC.x-23.,0.,uRainC.y-33.);   // the storm travels with the lens; drops stay put in the world
+  float sp=mix(8.5,13.5,aSeed.w);
+  vec3 vel=vec3(1.7+.6*sin(aSeed.w*40.),-sp,.5);
+  vec3 p=mod(aSeed.xyz*box+vel*uRainT-org,box)+org;
+  float ink=inkAt(p);
+  vec3 dir=normalize(mix(normalize(vel),normalize(vec3(.34,-1.,0.)),ink));
+  float lv=sp/38.*uRainV*(1.-uBullet);                                      // negative when gravity is reversed: the tail hangs below
+  float len=mix(lv+(lv<0.?-.035:.035),mix(.5,2.4,fract(aSeed.w*17.3)),ink);
+  float under=step(length(p.xz-uHeroW.xz-vec2(.1,0.)),.68)*step(p.y,uHeroW.y+1.15);   // dry under the umbrella
+  vec3 c0=p-dir*len*uv.y;
+  vec4 cc=proj(c0);
+  float r0=mix(.0045,.0065,aSeed.w),hw=max(r0,pxW(cc.w)*mix(.5,.62,ink));
+  c0+=normalize(cross(dir,uEye-c0))*(uv.x-.5)*2.*hw;
+  vW=c0;vN=vec3(0.,1.,0.);vQ=uv;gl_Position=proj(c0);vCw=gl_Position.w;
+  vCol=(gather(p)*.055+vec3(.004,.007,.009)+vec3(.5,.6,.85)*uFlash*.7)*(r0/hw)*(1.-under)*(1.-ink)*(1.+3.5*uBullet);
+  vInk=step(fract(aSeed.w*7.7),.15)*ink*(1.-under);
+  if(vInk+dot(vCol,vec3(1.))<=0.)gl_Position=vec4(2.,2.,2.,1.);
+}`, /* glsl */`
+in vec2 vQ; in vec3 vCol; in float vInk;
+void main(){
+  float x=abs(vQ.x-.5)*2.;
+  float tail=smoothstep(1.,.12,vQ.y)*smoothstep(0.,.04,vQ.y);
+  float e=fogTr(vW);
+  oC=vec4(vCol*(1.-x*x)*tail*e*2.4,vInk*smoothstep(1.,.1,x)*smoothstep(0.,.06,vQ.y)*smoothstep(1.,.8,vQ.y));
+  oA=vec4(0.);
+}`, {}, { ...BLEND_ADD, side: THREE.DoubleSide });
+
+const splashMat = mat(GLSL_NOISE + RAIN_COMMON + /* glsl */`
+in vec4 aSeed; out vec2 vQ; out vec3 vCol;
+void main(){
+  float rate=1.3+aSeed.w,tt=uRainT*rate+aSeed.z,ph=fract(tt),cyc=floor(tt);
+  vec2 ar=vec2(42.,54.),cn=uRainC-ar*.5;
+  vec2 xz=mod(h22(aSeed.xy*91.+cyc*.37)*ar-cn,ar)+cn;
+  float R=.03+.2*ph;
+  vec3 p=vec3(xz.x+(uv.x-.5)*2.*R,.012,xz.y+(uv.y-.5)*2.*R);
+  vW=p;vN=vec3(0.,1.,0.);vQ=uv;gl_Position=proj(p);vCw=gl_Position.w;
+  vec3 c=vec3(xz.x,.05,xz.y);
+  vCol=(gather(c)*.05+vec3(.5,.6,.85)*uFlash*.4)*(1.-ph)*(1.-ph)*(1.-inkAt(c))*clamp(uRainV,0.,1.);
+}`, /* glsl */`
+in vec2 vQ; in vec3 vCol;
+void main(){
+  float r=length(vQ-.5)*2.;
+  float a=smoothstep(.14,0.,abs(r-.8))+.5*smoothstep(.1,0.,abs(r-.45));
+  oC=vec4(vCol*a*fogTr(vW),0.);oA=vec4(0.);
+}`, {}, { ...BLEND_ADD, side: THREE.DoubleSide });
+// ───────────────────────────────────────────────────────────────────────────
+// 24 · Materials for the moves — Fold Step afterimages, the Flatland shell
+// ───────────────────────────────────────────────────────────────────────────
+const GLSL_SPECTRUM = /* glsl */`vec3 spectrum(float t){return .5+.5*cos(6.28318*(t+vec3(0.,.33,.67)));}`;
+// Afterimage: a thin-film silhouette in the world, a wet ink shape on paper (alpha = ink).
+function ghostMat() {
+  return mat(/* glsl */`
+void main(){
+  vec4 wp=modelMatrix*vec4(position,1.);vW=wp.xyz;vN=normalize(mat3(modelMatrix)*normal);
+  gl_Position=proj(vW);vCw=gl_Position.w;
+}`, GLSL_SPECTRUM + /* glsl */`
+uniform float uA,uHue;
+void main(){
+  vec3 N=normalize(vN),V=normalize(uEye-vW);
+  float fr=pow(1.-abs(dot(N,V)),1.5);
+  float scan=.55+.45*step(.5,fract(vW.y*26.+uTime*4.));
+  vec3 c=spectrum(uHue+fr*.5+vW.y*.2)*(.3+2.8*fr)*scan;
+  oC=vec4(c*uA*1.7*fogTr(vW),uA*(.3+.7*fr));
+  oA=vec4(0.);
+}`, { uA: { value: 0 }, uHue: { value: 0 } }, { ...BLEND_ADD, side: THREE.DoubleSide });
+}
+// Flatland shell: a soap-bubble skin on the sphere where the dimension is inverted.
+const foldMat = mat(/* glsl */`
+uniform vec4 uFold;
+void main(){
+  vW=uFold.xyz+position*uFold.w;vN=position;
+  gl_Position=proj(vW);vCw=gl_Position.w;
+}`, GLSL_SPECTRUM + /* glsl */`
+void main(){
+  vec3 N=normalize(vN),V=normalize(uEye-vW);
+  float fr=pow(1.-abs(dot(N,V)),3.4);
+  float sw=fbm(N.xz*2.6+N.y*1.9+uTime*.12);
+  vec3 c=spectrum(fr*.9+sw*.9+uTime*.04)*(.004+.5*fr);
+  oC=vec4(c*fogTr(vW),fr*.8);
+  oA=vec4(0.);
+}`, {}, { ...BLEND_ADD, side: THREE.DoubleSide });
+// ───────────────────────────────────────────────────────────────────────────
+// 30 · World-building helpers and the procedural sign atlas
+// World: +x right, +y up, camera looks down −z. The protagonist stands at the
+// origin, mid-crossing on an avenue (along x). Beyond the far kerb a narrow
+// alley runs away down −z between two corner blocks.
+// ───────────────────────────────────────────────────────────────────────────
+const _e = new THREE.Euler(), _q = new THREE.Quaternion(), _v = new THREE.Vector3(), _s = new THREE.Vector3();
+function TRS(x, y, z, sx, sy, sz, ry = 0, rx = 0, rz = 0) {
+  _e.set(rx, ry, rz, 'YXZ'); _q.setFromEuler(_e);
+  return new THREE.Matrix4().compose(_v.set(x, y, z), _q, _s.set(sx, sy, sz));
+}
+const boxes = [], cyls = [], facades = [], signs = [], holos = [], rays = [], wires = [];
+let NOB = 0;                                              // while set, new props are free-standing (never ride a falling building)
+const C = {
+  dark: [0.018, 0.018, 0.02], steel: [0.08, 0.085, 0.09], rust: [0.11, 0.045, 0.028], conc: [0.1, 0.098, 0.094],
+  pale: [0.32, 0.32, 0.31], awnR: [0.16, 0.02, 0.02], awnG: [0.02, 0.09, 0.06], tank: [0.07, 0.08, 0.085],
+};
+// par = [ink tone, emissive, roughness, metalness]
+function box(x, y, z, sx, sy, sz, o = {}) { boxes.push({ m: TRS(x, y, z, sx, sy, sz, o.ry, o.rx, o.rz), c: o.c || C.steel, p: o.p || [0.22, 0, 0.5, 0.6], nb: NOB }); }
+function cyl(x, y, z, r, h, o = {}) { cyls.push({ m: TRS(x, y, z, r, h, r, o.ry, o.rx, o.rz), c: o.c || C.steel, p: o.p || [0.22, 0, 0.42, 0.7], nb: NOB }); }
+const TINTS = [[0.1, 0.1, 0.105], [0.13, 0.115, 0.1], [0.075, 0.085, 0.095], [0.15, 0.14, 0.13], [0.09, 0.07, 0.065], [0.06, 0.065, 0.07]];
+function bld(x0, x1, z0, z1, h, o = {}) {
+  const f = {
+    x: (x0 + x1) / 2, z: (z0 + z1) / 2, sx: Math.abs(x1 - x0), sz: Math.abs(z1 - z0), h,
+    x0: Math.min(x0, x1), x1: Math.max(x0, x1), zf: Math.max(z0, z1), zb: Math.min(z0, z1),
+    style: [o.fh || rr(3.1, 3.6), o.bay || rr(2.3, 3.6), o.win || rr(0.45, 0.8), o.lit ?? rr(0.25, 0.6)],
+    tint: o.tint || pick(TINTS), seed: rnd(),
+  };
+  facades.push(f); return f;
+}
+// Catenary through two anchors with a given mid-span sag:  y = a·cosh(x/a).
+// a is solved from  a·(cosh(L/2a) − 1) = sag  by bisection.
+function catenary(A, B, sag, n = 22) {
+  const L = Math.hypot(B[0] - A[0], B[2] - A[2]) || 1e-3;
+  let lo = L * 0.05, hi = L * 400;
+  for (let k = 0; k < 44; k++) { const a = Math.sqrt(lo * hi); (a * (Math.cosh(L / (2 * a)) - 1) > sag) ? lo = a : hi = a; }
+  const a = Math.sqrt(lo * hi), top = a * (Math.cosh(L / (2 * a)) - 1), pts = [];
+  for (let i = 0; i <= n; i++) {
+    const t = i / n, s = (t - 0.5) * L;
+    pts.push(new THREE.Vector3(lerp(A[0], B[0], t), lerp(A[1], B[1], t) + a * (Math.cosh(s / a) - 1) - top, lerp(A[2], B[2], t)));
+  }
+  return pts;
+}
+function wire(A, B, sag, r = 0.009) { wires.push({ pts: catenary(A, B, sag), r }); }
+
+// ── Sign atlas: R = glyphs, G = frame. 2048², drawn once with system CJK fonts.
+const NEON = {
+  magenta: [1, 0.05, 0.45], cyan: [0.05, 0.85, 1], red: [1, 0.06, 0.04], amber: [1, 0.52, 0.1], green: [0.18, 1, 0.42],
+  violet: [0.6, 0.18, 1], warm: [1, 0.88, 0.72], pink: [1, 0.28, 0.6], yellow: [1, 0.84, 0.14], ice: [0.7, 0.85, 1],
+};
+const NEON_KEYS = Object.keys(NEON);
+const VTXT = ['维度坍缩', '酒場', 'ラーメン', 'カラオケ', '薬局', '喫茶', '居酒屋', '焼肉', '寿司', '麻雀', '質屋', '珈琲', '中華料理', '理容', '写真館', '古書',
+  'バー', 'スナック', 'サウナ', '餃子', '天ぷら', '銭湯', '占い', '時計', '眼鏡', '雨', '夜行', '夢', '記憶', '電気', 'ホテル', '立呑み'];
+const HTXT = ['▦', 'OPEN', '24H', 'BAR', '酒', '麺', 'HOTEL', 'CLUB', 'CAFE', '薬', '本', '夜', '雨', 'CINEMA', 'RECORDS', 'TAXI',
+  '餃子', 'PARKING', 'VIDEO', 'LIVE', 'JAZZ', '空', '満', '営業中', 'SAUNA', 'GAME', 'NOODLE', 'カメラ', 'たばこ', '花', '茶', '東口'];
+const ATLAS = (() => {
+  const S = 2048, cv = document.createElement('canvas'); cv.width = cv.height = S;
+  const g = cv.getContext('2d');
+  g.fillStyle = '#000'; g.fillRect(0, 0, S, S);
+  g.globalCompositeOperation = 'lighter'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
+  const GOTH = '"Hiragino Kaku Gothic ProN","Hiragino Sans","Yu Gothic","Noto Sans CJK JP","PingFang SC","Microsoft YaHei",sans-serif';
+  const MINCHO = '"Hiragino Mincho ProN","Yu Mincho","Songti SC","Noto Serif CJK JP",serif';
+  const V = [], Hc = [];
+  const rect = (x, y, w, h) => [x / S, 1 - (y + h) / S, w / S, h / S];
+  const frame = (x, y, w, h, i) => {
+    g.strokeStyle = '#0f0'; g.lineWidth = 5; g.strokeRect(x + 9, y + 9, w - 18, h - 18);
+    if (i % 3 === 0) { g.lineWidth = 2; g.strokeRect(x + 17, y + 17, w - 34, h - 34); }
+  };
+  VTXT.forEach((t, i) => {                                // 32 vertical cells, 128×512
+    const x = (i % 16) * 128, y = Math.floor(i / 16) * 512, w = 128, h = 512, ch = [...t];
+    frame(x, y, w, h, i);
+    const fs = Math.min(w * 0.72, (h - 56) / ch.length * 0.92);
+    g.font = `900 ${fs}px ${i % 4 === 1 || i === 0 ? MINCHO : GOTH}`; g.fillStyle = '#f00';
+    const step = (h - 56) / ch.length;
+    ch.forEach((c, k) => g.fillText(c, x + w / 2, y + 28 + step * (k + 0.5) + fs * 0.04));
+    V.push(rect(x, y, w, h));
+  });
+  HTXT.forEach((t, i) => {                                // 32 horizontal cells, 256×128
+    const x = (i % 8) * 256, y = 1024 + Math.floor(i / 8) * 128, w = 256, h = 128;
+    if (i === 0) {                                        // vending-machine face: rows of cans
+      g.fillStyle = '#f00';
+      for (let r = 0; r < 3; r++) for (let c = 0; c < 9; c++) g.fillRect(x + 22 + c * 24, y + 14 + r * 36, 13, 26);
+      g.strokeStyle = '#0f0'; g.lineWidth = 3; g.strokeRect(x + 12, y + 8, w - 24, h - 16);
+    } else {
+      frame(x, y, w, h, i);
+      let fs = h * 0.6; g.font = `900 ${fs}px ${i % 3 === 0 ? MINCHO : GOTH}`;
+      const tw = g.measureText(t).width; if (tw > w - 52) { fs *= (w - 52) / tw; g.font = `900 ${fs}px ${i % 3 === 0 ? MINCHO : GOTH}`; }
+      g.fillStyle = '#f00'; g.fillText(t, x + w / 2, y + h / 2 + fs * 0.05);
+    }
+    Hc.push(rect(x, y, w, h));
+  });
+  const tex = new THREE.CanvasTexture(cv);
+  tex.colorSpace = THREE.NoColorSpace; tex.generateMipmaps = true;
+  tex.minFilter = THREE.LinearMipmapLinearFilter; tex.magFilter = THREE.LinearFilter;
+  tex.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+  return { tex, V, H: Hc };
+})();
+U.tAtlas.value = ATLAS.tex;
+
+// sign(): a lit face on a dark housing. o.h = horizontal cell, o.box = acrylic light-box style.
+function sign(x, y, z, w, h, o = {}) {
+  const cells = o.h ? ATLAS.H : ATLAS.V;
+  const uv = cells[o.cell ?? (1 + Math.floor(rnd() * (cells.length - 1)))];
+  const col = NEON[o.col || pick(NEON_KEYS)];
+  const list = o.holo ? holos : signs;
+  list.push({ m: TRS(x, y, z, w, h, 1, o.ry || 0), uv, c: col, fx: [rnd(), o.box ? 1 : 0, o.i ?? rr(1.3, 3.0), rnd() > 0.5 ? 1 : 0], nb: NOB || (o.holo ? 1 : 0) });
+  if (!o.holo && !o.bare) {
+    const ry = o.ry || 0, bx = -Math.sin(ry) * 0.085, bz = -Math.cos(ry) * 0.085;
+    box(x + bx, y, z + bz, w + 0.1, h + 0.1, 0.15, { ry, c: C.dark, p: [1, 0, 0.4, 0.5] });
+  }
+}
+function ray(x, yTop, z, radius, h, col, I, rx = 0, rz = 0) {
+  _e.set(rx, 0, rz, 'YXZ'); _q.setFromEuler(_e);
+  const ax = new THREE.Vector3(0, -1, 0).applyQuaternion(_q);                 // apex → base
+  rays.push({ m: new THREE.Matrix4().compose(new THREE.Vector3(x, yTop, z).addScaledVector(ax, h / 2), _q.clone(), new THREE.Vector3(radius, h, radius)), c: [...col, I] });
+}
+// ───────────────────────────────────────────────────────────────────────────
+// 31 · City layout — blocks, façade clutter, poles, cables, signals, signs
+// ───────────────────────────────────────────────────────────────────────────
+const FZ = -8.5;                                          // far building line on the avenue
+const cornerL = bld(-21, -3.3, FZ, -27, 26, { fh: 3.4, bay: 3.0, win: 0.7, lit: 0.5, tint: [0.1, 0.095, 0.1] });
+const cornerR = bld(3.3, 19, FZ, -25, 33, { fh: 3.5, bay: 3.3, win: 0.62, lit: 0.42, tint: [0.075, 0.085, 0.095] });
+const avenue = [cornerL, cornerR];
+{ let x = -21.9; for (let i = 0; i < 5; i++) { const w = rr(11, 18); avenue.push(bld(x - w, x, FZ - rr(0, 1.2), FZ - rr(16, 26), rr(16, 44))); x -= w + rr(0.7, 1.6); } }
+{ let x = 19.9; for (let i = 0; i < 5; i++) { const w = rr(11, 18); avenue.push(bld(x, x + w, FZ - rr(0, 1.2), FZ - rr(16, 26), rr(16, 44))); x += w + rr(0.7, 1.6); } }
+const alleyL = [], alleyR = [];
+{ let z = -27.7; while (z > -104) { const d = rr(10, 18); alleyL.push(bld(-rr(14, 20), -3.3 - rr(0, 0.7), z, z - d, rr(14, 46))); z -= d + rr(0.5, 1.4); } }
+{ let z = -25.7; while (z > -104) { const d = rr(10, 18); alleyR.push(bld(3.3 + rr(0, 0.7), rr(14, 20), z, z - d, rr(14, 46))); z -= d + rr(0.5, 1.4); } }
+const tower = bld(-15, 15, -108, -132, 88, { fh: 3.6, bay: 2.6, win: 0.8, lit: 0.72, tint: [0.05, 0.055, 0.065] });
+for (let i = 0; i < 30; i++) {                            // far skyline, lost in haze
+  const xx = rr(-210, 210), zz = -rr(140, 310), w = rr(14, 34), h = rr(50, 175);
+  bld(xx - w / 2, xx + w / 2, zz, zz - w, h, { lit: rr(0.3, 0.7), tint: [0.04, 0.045, 0.05] });
+  box(xx, h + 1.2, zz - w / 2, 0.7, 0.7, 0.7, { c: [1, 0.03, 0.02], p: [1, -60, 0.5, 0] });       // blinking beacon
+}
+
+// ── Façade clutter on a +z-facing front: AC units, balconies / fire escapes, pipes, awnings
+function balcony(x, y, z, w) {
+  const P = { c: C.rust, p: [0.3, 0, 0.6, 0.7] }, R = { c: C.steel, p: [1, 0, 0.45, 0.8] };
+  box(x, y, z + 0.6, w, 0.06, 1.15, P);
+  for (const hh of [0.5, 0.98]) { box(x, y + hh, z + 1.16, w, 0.035, 0.035, R); box(x - w / 2, y + hh, z + 0.6, 0.035, 0.035, 1.15, R); box(x + w / 2, y + hh, z + 0.6, 0.035, 0.035, 1.15, R); }
+  for (let k = 0; k <= 6; k++) box(x - w / 2 + (w * k) / 6, y + 0.5, z + 1.16, 0.03, 1.0, 0.03, R);
+}
+function clutterFront(f, dense) {
+  const [fh, bay] = f.style, nb = Math.max(1, Math.round(f.sx / bay)), bw = f.sx / nb, floors = Math.min(Math.floor(f.h / fh) - 1, dense ? 7 : 4);
+  for (let b = 0; b < nb; b++) {
+    const cx = f.x0 + (b + 0.5) * bw;
+    for (let fl = 1; fl <= floors; fl++) {
+      const y = fl * fh;
+      if (rnd() < (dense ? 0.42 : 0.2)) {                 // AC condenser on a bracket
+        const ax = cx + bw * 0.3 * (rnd() < 0.5 ? -1 : 1), ay = y + 0.42;
+        box(ax, ay, f.zf + 0.32, 0.82, 0.56, 0.48, { c: C.pale, p: [0.05, 0, 0.5, 0.3] });
+        box(ax, ay - 0.31, f.zf + 0.3, 0.9, 0.04, 0.56, { c: C.steel, p: [1, 0, 0.5, 0.8] });
+        cyl(ax, ay, f.zf + 0.565, 0.2, 0.02, { rx: Math.PI / 2, c: C.dark, p: [1, 0, 0.5, 0.5] });
+      }
+      if (dense && b % 2 === (fl % 2) && rnd() < 0.5) balcony(cx, y + 0.05, f.zf, bw * 0.84);
+    }
+    if (rnd() < 0.6) box(cx, fh * 0.86, f.zf + 0.62, bw * 0.9, 0.05, 1.3, { rx: 0.3, c: rnd() < 0.5 ? C.awnR : C.awnG, p: [0.5, 0, 0.7, 0] });   // awning
+  }
+  if (dense) {                                            // zig-zag ladder between balconies
+    for (let fl = 1; fl < floors; fl++) box(f.x0 + bw * (fl % 2 ? 0.5 : 1.5), fl * fh + fh / 2, f.zf + 0.95, 0.05, fh * 1.25, 0.5, { rz: fl % 2 ? 0.62 : -0.62, c: C.rust, p: [1, 0, 0.6, 0.7] });
+  }
+  for (let k = 0; k < (dense ? 3 : 1); k++) { const px = rr(f.x0 + 0.4, f.x1 - 0.4), ph = Math.min(f.h, rr(9, 30)); cyl(px, ph / 2, f.zf + 0.09, 0.055, ph, { c: C.steel, p: [1, 0, 0.4, 0.8] }); }
+  // roof: tank, parapet rail, mast
+  if (f.h < 60) {
+    cyl(rr(f.x0 + 2, f.x1 - 2), f.h + 1.6, f.zf - rr(2, 5), 1.1, 2.2, { c: C.tank, p: [0.25, 0, 0.5, 0.5] });
+    cyl(rr(f.x0 + 1, f.x1 - 1), f.h + 3, f.zf - 1.5, 0.035, 6, { c: C.steel, p: [1, 0, 0.4, 0.8] });
+  }
+}
+clutterFront(cornerL, true); clutterFront(cornerR, true);
+for (const f of avenue.slice(2)) clutterFront(f, false);
+// alley walls: condensers, ducts and service pipes stick out into the slot
+function clutterAlley(f, side) {
+  const wx = side < 0 ? f.x1 : f.x0, n = Math.round(f.sz / 2.2);
+  for (let k = 0; k < n; k++) {
+    const z = f.zf - rr(0.6, f.sz - 0.6), y = rr(3, Math.min(f.h - 1, 20));
+    if (rnd() < 0.55) { box(wx - side * 0.3, y, z, 0.5, 0.56, 0.82, { c: C.pale, p: [0.05, 0, 0.5, 0.3] }); box(wx - side * 0.3, y - 0.31, z, 0.58, 0.04, 0.9, { c: C.steel, p: [1, 0, 0.5, 0.8] }); }
+    else cyl(wx - side * 0.1, y / 2 + 2, z, 0.06, y + 4, { c: rnd() < 0.3 ? C.rust : C.steel, p: [1, 0, 0.4, 0.8] });
+  }
+  if (rnd() < 0.7) box(wx - side * 0.55, rr(5, 9), f.zf - f.sz / 2, 0.7, 0.5, f.sz * 0.8, { c: C.steel, p: [0.3, 0, 0.35, 0.9] });   // duct run
+}
+alleyL.forEach(f => clutterAlley(f, -1)); alleyR.forEach(f => clutterAlley(f, 1));
+clutterAlley(cornerL, -1); clutterAlley(cornerR, 1);
+
+// ── Utility poles + catenary cables
+const poles = [];
+function pole(x, z, h = 10.5, lamp = 0) {
+  NOB = 1;
+  cyl(x, h / 2, z, 0.14, h, { c: C.conc, p: [0.15, 0, 0.7, 0] });
+  for (const dy of [0.5, 1.25]) { box(x, h - dy, z, 2.3, 0.09, 0.09, { c: C.steel, p: [1, 0, 0.5, 0.7] }); for (const dx of [-1.05, -0.5, 0.5, 1.05]) cyl(x + dx, h - dy + 0.13, z, 0.035, 0.16, { c: C.pale, p: [0.1, 0, 0.3, 0] }); }
+  if (rnd() < 0.7) cyl(x + 0.42, h - 2.7, z, 0.3, 0.95, { c: C.tank, p: [0.3, 0, 0.4, 0.6] });     // transformer
+  if (lamp) { box(x + lamp * 0.9, h - 3.2, z, 1.8, 0.07, 0.07, { c: C.steel, p: [1, 0, 0.5, 0.7] }); box(x + lamp * 1.7, h - 3.3, z, 0.6, 0.12, 0.26, { c: [0.7, 0.85, 1], p: [0, 30, 0.4, 0] }); }
+  NOB = 0;
+  const P = { x, z, h }; poles.push(P); return P;
+}
+function span(a, b) {
+  for (const [dy, dx] of [[0.37, -1.05], [0.37, 0.5], [1.12, -0.5], [1.12, 1.05]]) wire([a.x + dx, a.h - dy, a.z], [b.x + dx, b.h - dy, b.z], rr(0.35, 0.9));
+  wire([a.x, a.h - 3.6, a.z], [b.x, b.h - 3.8, b.z], rr(0.9, 1.7), 0.02);                        // fat telecom bundle
+  if (rnd() < 0.6) wire([a.x, a.h - 4.3, a.z], [b.x, b.h - 4.4, b.z], rr(1.2, 2.2), 0.013);
+}
+const pNL = pole(-8.2, 7.3, 11), pNR = pole(8.6, 7.5, 10.4);          // near kerb — pure foreground
+const pFL = pole(-4.25, -7.1, 10.6), pFR = pole(5.4, -6.7, 11.2, -1); // far kerb (right one carries the street lamp)
+span(pNL, pFL); span(pNR, pFR); span(pNL, pNR); span(pFL, pFR); span(pNL, pFR);
+{ let prev = pFL, side = 1; for (let z = -22; z > -100; z -= rr(17, 24)) { const p = pole(side * 2.85, z, rr(9.5, 11.5), rnd() < 0.5 ? -side : 0); span(prev, p); prev = p; side = -side; } }
+for (let k = 0; k < 14; k++) {                            // slack lines strung straight across the alley
+  const z = rr(-12, -95), y = rr(4.5, 13);
+  wire([-3.3, y, z], [3.3, y + rr(-1.5, 1.5), z + rr(-3, 3)], rr(0.3, 1.1), 0.008);
+}
+// ── Signals at the crossing
+NOB = 1;
+cyl(4.7, 3.4, -6.45, 0.11, 6.8, { c: C.steel, p: [0.2, 0, 0.4, 0.8] });
+box(2.9, 6.55, -6.45, 3.7, 0.1, 0.1, { c: C.steel, p: [1, 0, 0.4, 0.8] });
+box(1.7, 6.2, -6.45, 1.35, 0.44, 0.3, { c: C.dark, p: [1, 0, 0.4, 0.5] });
+for (const [dx, col, em] of [[-0.42, [0.05, 1, 0.5], 0.02], [0, [1, 0.7, 0.05], 0.02], [0.42, [1, 0.04, 0.03], 26]]) cyl(1.7 + dx, 6.2, -6.29, 0.13, 0.03, { rx: Math.PI / 2, c: col, p: [0.6, em, 0.3, 0] });
+cyl(3.25, 1.6, -6.4, 0.06, 3.2, { c: C.steel, p: [1, 0, 0.4, 0.8] });                             // pedestrian head: red = wait
+box(3.25, 2.75, -6.3, 0.36, 0.78, 0.22, { c: C.dark, p: [1, 0, 0.4, 0.5] });
+box(3.25, 2.93, -6.18, 0.26, 0.28, 0.02, { c: [1, 0.03, 0.02], p: [0.9, 30, 0.4, 0] });
+box(3.25, 2.57, -6.18, 0.26, 0.28, 0.02, { c: [0.02, 0.3, 0.12], p: [0.2, 0.05, 0.4, 0] });
+// vending machines glowing against the wall
+box(-5.9, 0.93, -8.12, 0.95, 1.86, 0.7, { c: [0.3, 0.32, 0.3], p: [0.1, 0, 0.35, 0.3] });
+sign(-5.9, 1.25, -7.76, 0.8, 0.95, { h: 1, cell: 0, col: 'green', box: 1, i: 2.4, bare: 1 });
+box(-7.0, 0.93, -8.12, 0.95, 1.86, 0.7, { c: [0.35, 0.05, 0.05], p: [0.5, 0, 0.35, 0.3] });
+sign(-7.0, 1.25, -7.76, 0.8, 0.95, { h: 1, cell: 0, col: 'warm', box: 1, i: 1.8, bare: 1 });
+
+NOB = 0;
+// ── Signs
+sign(-7.6, 7.0, FZ + 0.34, 1.7, 6.8, { col: 'magenta', i: 3.4, cell: 2 });                         // key neon, left
+sign(7.2, 5.25, FZ + 0.34, 5.6, 1.9, { h: 1, col: 'cyan', i: 3.0, cell: 6 });                      // key neon, right
+sign(-14.5, 6.4, FZ + 0.34, 1.3, 5.2, { col: 'red', i: 2.6 }); sign(13.6, 8.6, FZ + 0.34, 1.4, 5.6, { col: 'amber', i: 2.4, box: 1 });
+sign(-11.2, 12.5, FZ + 0.34, 4.6, 1.6, { h: 1, col: 'violet', i: 2.2 }); sign(15.8, 4.6, FZ + 0.34, 1.0, 4.0, { col: 'green', i: 2.2 });
+for (const f of avenue) {                                 // shop fascias + scattered verticals along the avenue
+  const [fh, bay] = f.style, nb = Math.max(1, Math.round(f.sx / bay)), bw = f.sx / nb;
+  for (let b = 0; b < nb; b++) if (rnd() < 0.75) sign(f.x0 + (b + 0.5) * bw, fh * 0.89, f.zf + 0.3, bw * 0.82, fh * 0.17, { h: 1, box: rnd() < 0.6 ? 1 : 0, i: rr(1.2, 2.2) });
+  if (f !== cornerL && f !== cornerR) for (let k = 0; k < 3; k++) { const w = rr(0.9, 1.5); sign(rr(f.x0 + 1, f.x1 - 1), rr(6, Math.max(7, f.h - 5)), f.zf + 0.3, w, w * 4, { i: rr(1.4, 2.6), box: rnd() < 0.3 ? 1 : 0 }); }
+  if (rnd() < 0.6) sign(f.x, f.h + 2.6, f.zf - 0.8, Math.min(f.sx * 0.7, 10), 3.6, { h: 1, box: 1, i: rr(1.0, 1.8) });   // rooftop board
+}
+for (let z = -10.5; z > -101; z -= rr(1.5, 3.4)) {        // blade signs stacked down the alley, all facing the viewer
+  const side = rnd() < 0.5 ? -1 : 1, t = (-z - 10) / 91;
+  if (rnd() < 0.72) { const w = rr(0.62, 1.05), h = w * rr(3.3, 4.2); sign(side * (3.25 - w / 2 - rr(0.1, 0.9)), rr(h / 2 + 2.5, lerp(13, 8, t)), z, w, h, { i: rr(1.5, 3.2), box: rnd() < 0.3 ? 1 : 0 }); }
+  else { const w = rr(1.6, 2.8); sign(side * (3.2 - w / 2 - rr(0, 0.5)), rr(3.0, 6.5), z, w, w * 0.5, { h: 1, i: rr(1.4, 2.6), box: rnd() < 0.5 ? 1 : 0 }); }
+}
+sign(0, 24, -107.6, 5, 20, { col: 'amber', i: 3.2, box: 1, cell: 26 });                            // the tower's burning column
+for (let k = 0; k < 10; k++) sign(rr(-12, 12), rr(4, 60), -107.7, rr(3, 6), rr(1.4, 2.4), { h: 1, i: rr(1.2, 2.4), box: rnd() < 0.5 ? 1 : 0 });
+// holograms hanging in the wet air
+sign(-0.3, 15.5, -46, 3.4, 13.6, { holo: 1, cell: 0, col: 'cyan', i: 1.5 });
+sign(10.5, 15, FZ + 1.4, 2.2, 8.8, { holo: 1, col: 'pink', i: 1.1, cell: 27 });
+sign(-13.5, 17.5, FZ + 1.2, 2.0, 8.0, { holo: 1, col: 'ice', i: 0.9, cell: 28 });
+
+// ── Light shafts
+ray(3.7, 7.95, -6.7, 3.4, 8.0, [0.62, 0.78, 1.0], 1.1);                      // street lamp cone over the kerb
+ray(2.8, 6.4, -33, 3.0, 6.4, [1.0, 0.52, 0.1], 1.2);
+ray(-2.9, 4.5, -19, 2.6, 4.5, [1.0, 0.06, 0.04], 0.9);
+ray(-9, 27, -11, 5.5, 30, [1.0, 0.1, 0.5], 0.5, -0.5, -0.45);                // rooftop searchlights raking the rain
+ray(10, 34, -12, 6, 38, [0.1, 0.8, 1.0], 0.45, -0.45, 0.5);
+ray(0, 60, -100, 16, 70, [1.0, 0.4, 0.06], 0.55, -0.9, 0);
+
+// ───────────────────────────────────────────────────────────────────────────
+// The wider district. Everything below is generated after the original crossing,
+// so that crossing keeps its exact random sequence (and its composed opening frame).
+//   · the avenue runs 100 m each way, with a second row of buildings on its near side
+//   · a market street leads south to a plaza closed by the terminal
+// ───────────────────────────────────────────────────────────────────────────
+// dress(): condensers, shop signs, awnings, blade signs and pipes for one street-facing wall.
+//   face: 0 = +z, 1 = −z, 2 = +x, 3 = −x
+function dress(f, face, o = {}) {
+  const alongX = face < 2, len = alongX ? f.sx : f.sz, s = face % 2 ? -1 : 1, ry = [0, Math.PI, Math.PI / 2, -Math.PI / 2][face];
+  const wall = alongX ? (s > 0 ? f.zf : f.zb) : (s > 0 ? f.x1 : f.x0);
+  const at = (u, out) => alongX ? [f.x0 + u, wall + s * out] : [wall + s * out, f.zb + u];
+  const B = (u, y, out, su, sy, so, opt) => { const [x, z] = at(u, out); box(x, y, z, alongX ? su : so, sy, alongX ? so : su, opt); };
+  const [fh, bay] = f.style, nb = Math.max(1, Math.round(len / bay)), bw = len / nb, floors = Math.min(Math.floor(f.h / fh) - 1, o.dense ? 7 : 5);
+  for (let b = 0; b < nb; b++) {
+    const u = (b + 0.5) * bw;
+    for (let fl = 1; fl <= floors; fl++) if (rnd() < (o.dense ? 0.4 : 0.22)) {
+      const y = fl * fh + 0.42, uu = u + bw * 0.3 * (rnd() < 0.5 ? -1 : 1);
+      B(uu, y, 0.32, 0.82, 0.56, 0.48, { c: C.pale, p: [0.05, 0, 0.5, 0.3] }); B(uu, y - 0.31, 0.3, 0.9, 0.04, 0.56, { c: C.steel, p: [1, 0, 0.5, 0.8] });
+    }
+    if (o.shop && rnd() < 0.72) { const [x, z] = at(u, 0.3); sign(x, fh * 0.89, z, bw * 0.82, fh * 0.17, { h: 1, ry, box: rnd() < 0.6 ? 1 : 0, i: rr(1.2, 2.2) }); }
+    if (o.shop && rnd() < 0.4) B(u, fh * 0.8, 0.62, bw * 0.9, 0.05, 1.3, { rx: alongX ? 0.3 * s : 0, rz: alongX ? 0 : -0.3 * s, c: rnd() < 0.5 ? C.awnR : C.awnG, p: [0.5, 0, 0.7, 0] });
+  }
+  for (let k = 0; k < (o.signs ?? 2); k++) { const w = rr(0.9, 1.5), [x, z] = at(rr(1, Math.max(1.5, len - 1)), 0.3); sign(x, rr(6, Math.max(7, f.h - 5)), z, w, w * 4, { ry, i: rr(1.4, 2.6), box: rnd() < 0.3 ? 1 : 0 }); }
+  for (let k = 0; k < 2; k++) { const [x, z] = at(rr(0.4, len - 0.4), 0.09), ph = Math.min(f.h, rr(9, 30)); cyl(x, ph / 2, z, 0.055, ph, { c: C.steel, p: [1, 0, 0.4, 0.8] }); }
+  if (f.h < 60) { const [x, z] = at(rr(2, Math.max(2.5, len - 2)), -rr(2, 5)); cyl(x, f.h + 1.6, z, 1.1, 2.2, { c: C.tank, p: [0.25, 0, 0.5, 0.5] }); }
+}
+// ── near side of the avenue (fronts face north, onto the road)
+const cornerSL = bld(-23, -4.2, 8.5, 27, 30, { fh: 3.4, bay: 3.1, win: 0.66, lit: 0.5 });
+const cornerSR = bld(4.2, 21, 8.5, 25, 24, { fh: 3.5, bay: 3.2, win: 0.6, lit: 0.45 });
+const southRow = [cornerSL, cornerSR];
+{ let x = -23.9; for (let i = 0; i < 5; i++) { const w = rr(11, 18); southRow.push(bld(x - w, x, 8.5 + rr(0, 1.2), 8.5 + rr(16, 26), rr(16, 44))); x -= w + rr(0.7, 1.6); } }
+{ let x = 21.9; for (let i = 0; i < 5; i++) { const w = rr(11, 18); southRow.push(bld(x, x + w, 8.5 + rr(0, 1.2), 8.5 + rr(16, 26), rr(16, 44))); x += w + rr(0.7, 1.6); } }
+southRow.forEach((f, i) => dress(f, 1, { shop: 1, dense: i < 2 }));
+sign(-13, 9, 8.16, 1.8, 7.2, { ry: Math.PI, col: 'cyan', i: 3.0 }); sign(12.5, 6.2, 8.16, 5.2, 1.8, { h: 1, ry: Math.PI, col: 'red', i: 2.8 });
+// ── the market street south of the crossing
+const sstL = [], sstR = [];
+{ let z = 27.8; while (z < 44) { const d = 44 - z < 20 ? 44 - z : rr(9, 15); sstL.push(bld(-rr(15, 22), -4.2 - rr(0, 0.5), z, z + d, rr(14, 40))); z += d + rr(0.5, 1.2); } }
+{ let z = 25.8; while (z < 44) { const d = 44 - z < 20 ? 44 - z : rr(9, 15); sstR.push(bld(4.2 + rr(0, 0.5), rr(15, 22), z, z + d, rr(14, 40))); z += d + rr(0.5, 1.2); } }
+const gateL = bld(-46, -4.2, 44.8, 58, rr(24, 34)), gateR = bld(4.2, 46, 44.8, 58, rr(24, 34));       // these two close the plaza's north side
+[cornerSL, ...sstL, gateL].forEach(f => dress(f, 2, { dense: 1, signs: 0 }));
+[cornerSR, ...sstR, gateR].forEach(f => dress(f, 3, { dense: 1, signs: 0 }));
+dress(gateL, 0, { shop: 1 }); dress(gateR, 0, { shop: 1 });
+for (let z = 11; z < 57; z += rr(1.6, 3.4)) {             // blade signs: most face the crossing, some face the plaza
+  const side = rnd() < 0.5 ? -1 : 1, ry = rnd() < 0.7 ? Math.PI : 0;
+  if (rnd() < 0.72) { const w = rr(0.62, 1.05), h = w * rr(3.3, 4.2); sign(side * (4.15 - w / 2 - rr(0.1, 0.9)), rr(h / 2 + 2.5, 11), z, w, h, { ry, i: rr(1.5, 3.2), box: rnd() < 0.3 ? 1 : 0 }); }
+  else { const w = rr(1.6, 2.8); sign(side * (4.1 - w / 2 - rr(0, 0.5)), rr(3.0, 6.5), z, w, w * 0.5, { h: 1, ry, i: rr(1.4, 2.6), box: rnd() < 0.5 ? 1 : 0 }); }
+}
+{ let prev = pNR, side = -1; for (let z = 17; z < 56; z += rr(16, 21)) { const p = pole(side * 3.75, z, rr(9.5, 11), rnd() < 0.5 ? -side : 0); span(prev, p); prev = p; side = -side; } }
+for (let k = 0; k < 8; k++) { const z = rr(11, 55), y = rr(4.5, 12); wire([-4.2, y, z], [4.2, y + rr(-1.5, 1.5), z + rr(-3, 3)], rr(0.3, 1.1), 0.008); }
+// ── the plaza and the terminal that closes it
+const plzW = [], plzE = [], lamps = [];
+{ let z = 58.6; while (z < 104) { const d = 104 - z < 24 ? 104 - z : rr(12, 18); plzW.push(bld(-26 - rr(14, 20), -26, z, z + d, rr(20, 52))); z += d + rr(0.5, 1.2); } }
+{ let z = 58.6; while (z < 104) { const d = 104 - z < 24 ? 104 - z : rr(12, 18); plzE.push(bld(26, 26 + rr(14, 20), z, z + d, rr(20, 52))); z += d + rr(0.5, 1.2); } }
+plzW.forEach(f => dress(f, 2, { shop: 1 })); plzE.forEach(f => dress(f, 3, { shop: 1 }));
+const terminal = bld(-46, 46, 104, 128, 84, { fh: 3.6, bay: 2.6, win: 0.8, lit: 0.75, tint: [0.05, 0.055, 0.065] });
+sign(0, 36, 103.66, 8.5, 34, { ry: Math.PI, col: 'ice', i: 3.4, box: 1, cell: 0 });                 // 维度坍缩, ten storeys tall
+for (let k = 0; k < 12; k++) sign(rr(-40, 40), rr(4, 70), 103.7, rr(3, 6), rr(1.4, 2.4), { h: 1, ry: Math.PI, i: rr(1.2, 2.4), box: rnd() < 0.5 ? 1 : 0 });
+NOB = 1;                                                  // the monument: a projector plinth and two crossed holograms
+cyl(0, 0.2, 81, 3.0, 0.4, { c: C.conc, p: [0.2, 0, 0.6, 0] }); cyl(0, 0.75, 81, 0.6, 0.8, { c: C.steel, p: [1, 0, 0.3, 0.9] });
+sign(0, 10, 81, 4.2, 16.8, { holo: 1, cell: 0, col: 'violet', i: 1.7 }); sign(0, 10, 81, 4.2, 16.8, { holo: 1, cell: 0, col: 'pink', i: 1.1, ry: Math.PI / 2 });
+for (const [x, z] of [[-17, 66], [17, 66], [-17, 96], [17, 96], [-22, 81], [22, 81]]) {
+  cyl(x, 3.2, z, 0.09, 6.4, { c: C.steel, p: [1, 0, 0.4, 0.8] }); box(x, 6.5, z, 0.7, 0.14, 0.7, { c: [0.75, 0.85, 1], p: [0, 26, 0.4, 0] }); lamps.push([x, z]);
+}
+NOB = 0;
+// ── the avenue's two ends, and its poles
+const capW = bld(-126, -101, -36, 36, 70, { fh: 3.6, bay: 2.8, win: 0.78, lit: 0.7, tint: [0.055, 0.05, 0.06] });
+const capE = bld(101, 126, -36, 36, 76, { fh: 3.6, bay: 2.8, win: 0.78, lit: 0.7, tint: [0.05, 0.055, 0.065] });
+dress(capW, 2, { shop: 1, signs: 4 }); dress(capE, 3, { shop: 1, signs: 4 });
+sign(-100.66, 27, 0, 7, 28, { ry: Math.PI / 2, col: 'red', i: 3.2, box: 1 }); sign(100.66, 30, 0, 7.5, 30, { ry: -Math.PI / 2, col: 'cyan', i: 3.2, box: 1 });
+function poleZ(x, z, h) {                                 // avenue pole: cross-arms across the pavement
+  NOB = 1; cyl(x, h / 2, z, 0.14, h, { c: C.conc, p: [0.15, 0, 0.7, 0] });
+  for (const dy of [0.5, 1.25]) box(x, h - dy, z, 0.09, 0.09, 2.3, { c: C.steel, p: [1, 0, 0.5, 0.7] });
+  NOB = 0; const P = { x, z, h }; poles.push(P); return P;
+}
+function spanX(a, b) {
+  for (const [dy, dz] of [[0.37, -1.05], [0.37, 0.5], [1.12, -0.5], [1.12, 1.05]]) wire([a.x, a.h - dy, a.z + dz], [b.x, b.h - dy, b.z + dz], rr(0.4, 1.1));
+  wire([a.x, a.h - 3.6, a.z], [b.x, b.h - 3.8, b.z], rr(0.9, 1.7), 0.02);
+}
+for (const s of [-1, 1]) for (const zz of [-7.15, 7.2]) { let prev = null; for (let x = 30; x < 98; x += rr(21, 27)) { const p = poleZ(s * x, zz, rr(9.6, 11.2)); if (prev) spanX(prev, p); prev = p; } }
+NOB = 1;                                                  // two tall street lamps for the avenue's dark stretches
+for (const [x, z] of [[-62, 6.9], [62, -6.9]]) { cyl(x, 4, z, 0.08, 8, { c: C.steel, p: [1, 0, 0.4, 0.8] }); box(x, 8.05, z - Math.sign(z) * 0.5, 0.3, 0.12, 1.3, { c: [0.7, 0.85, 1], p: [0, 30, 0.4, 0] }); lamps.push([x, z]); ray(x, 8.0, z - Math.sign(z) * 0.9, 3.4, 8.0, [0.62, 0.78, 1.0], 1.0); }
+NOB = 0;
+// ── light shafts for the new streets
+ray(-3.4, 5.1, 20, 2.6, 5.1, [1.0, 0.42, 0.08], 0.9); ray(3.6, 6.1, 38, 2.8, 6.1, [0.05, 0.9, 0.75], 0.8);
+ray(-18, 44, 66, 6, 48, [0.9, 0.15, 1.0], 0.4, 0.5, 0.35); ray(19, 50, 97, 7, 54, [0.55, 0.75, 1.0], 0.4, -0.5, -0.4); ray(0, 70, 110, 14, 74, [0.55, 0.75, 1.0], 0.5, 0.75, 0);
+// ── skyline to the east, south and west (the north already has one)
+for (let i = 0; i < 34; i++) {
+  const a = rr(-0.25, 1.25) * Math.PI, r = rr(180, 320), xx = Math.cos(a) * r, zz = Math.sin(a) * r, w = rr(14, 34), h = rr(50, 175);
+  bld(xx - w / 2, xx + w / 2, zz - w / 2, zz + w / 2, h, { lit: rr(0.3, 0.7), tint: [0.04, 0.045, 0.05] });
+  box(xx, h + 1.2, zz, 0.7, 0.7, 0.7, { c: [1, 0.03, 0.02], p: [1, -60, 0.5, 0] });
+}
+// ───────────────────────────────────────────────────────────────────────────
+// 32 · Turn the build lists into a handful of instanced draw calls
+// ───────────────────────────────────────────────────────────────────────────
+function instanced(geo, material, list, attrs, layer = L_MAIN, order = 0) {
+  const mesh = new THREE.InstancedMesh(geo, material, list.length);
+  list.forEach((it, i) => mesh.setMatrixAt(i, it.m));
+  for (const [name, size, get] of attrs) {
+    const arr = new Float32Array(list.length * size);
+    list.forEach((it, i) => arr.set(get(it), i * size));
+    geo.setAttribute(name, new THREE.InstancedBufferAttribute(arr, size));
+  }
+  mesh.frustumCulled = false; mesh.layers.set(layer); mesh.renderOrder = order; mesh.matrixAutoUpdate = false;
+  scene.add(mesh); return mesh;
+}
+facades.forEach((f, i) => { f.i = i; f.m = TRS(f.x, f.h / 2, f.z, f.sx, f.h, f.sz); });
+// Intact buildings are one cheap instanced draw. A second draw holds every building twice more (stump + the top a cut
+// has set sliding) in the CUT variant of the shader; each instance shows itself only while its building is cut.
+const facadeAttrs = [['aSize', 3, f => [f.sx, f.h, f.sz]], ['aStyle', 4, f => f.style], ['aTint', 3, f => f.tint], ['aSeed', 1, f => [f.seed]],
+  ['aB', 1, f => [f.i]], ['aPart', 1, f => [f.part || 0]]];
+instanced(new THREE.BoxGeometry(1, 1, 1), facadeMat, facades, facadeAttrs);
+instanced(new THREE.BoxGeometry(1, 1, 1), facadeCutMat, facades.concat(facades.map(f => ({ ...f, part: 1 }))), facadeAttrs);
+// Which building does each prop hang on? The nearest one within 1.6 m of its footprint; street furniture stays free.
+function attach(list) {
+  for (const it of list) {
+    it.b = -1; if (it.nb) continue;
+    const e = it.m.elements, x = e[12], y = e[13], z = e[14]; let bd = 1.6;
+    for (const f of facades) {
+      if (y > f.h + 8) continue;
+      const d = Math.hypot(Math.max(f.x0 - x, 0, x - f.x1), Math.max(f.zb - z, 0, z - f.zf));
+      if (d < bd) { bd = d; it.b = f.i; }
+    }
+  }
+}
+[boxes, cyls, signs, holos].forEach(attach);
+const propAttrs = [['aCol', 3, o => o.c], ['aPar', 4, o => o.p], ['aB', 1, o => [o.b]]];
+instanced(new THREE.BoxGeometry(1, 1, 1), propMat(), boxes, propAttrs);
+instanced(new THREE.CylinderGeometry(1, 1, 1, 14, 1), propMat(), cyls, propAttrs);
+const signAttrs = [['aUV', 4, o => o.uv], ['aCol', 3, o => o.c], ['aFx', 4, o => o.fx], ['aB', 1, o => [o.b]]];
+instanced(new THREE.PlaneGeometry(1, 1), signMat, signs, signAttrs);
+instanced(new THREE.PlaneGeometry(1, 1), holoMat, holos, signAttrs, L_MAIN, 2);
+instanced(new THREE.ConeGeometry(1, 1, 28, 1, true), rayMat, rays, [['aCol', 4, o => o.c]], L_MAIN, 3);
+
+// Cables: every catenary becomes a 5-sided tube in one merged buffer. The vertex
+// shader inflates them so a wire is never thinner than a pen stroke.
+{
+  const pos = [], nor = [], idx = []; const SIDES = 5; let base = 0;
+  const T = new THREE.Vector3(), Nn = new THREE.Vector3(), Bn = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0), n = new THREE.Vector3();
+  for (const w of wires) {
+    const P = w.pts, L = P.length;
+    for (let i = 0; i < L; i++) {
+      T.subVectors(P[Math.min(i + 1, L - 1)], P[Math.max(i - 1, 0)]).normalize();
+      Nn.crossVectors(T, up).normalize(); Bn.crossVectors(Nn, T).normalize();
+      for (let s = 0; s < SIDES; s++) {
+        const a = (s / SIDES) * Math.PI * 2;
+        n.copy(Nn).multiplyScalar(Math.cos(a)).addScaledVector(Bn, Math.sin(a));
+        pos.push(P[i].x + n.x * w.r, P[i].y + n.y * w.r, P[i].z + n.z * w.r); nor.push(n.x, n.y, n.z);
+      }
+      if (i < L - 1) for (let s = 0; s < SIDES; s++) {
+        const a = base + i * SIDES + s, b = base + i * SIDES + (s + 1) % SIDES, c = a + SIDES, d = b + SIDES;
+        idx.push(a, c, b, b, c, d);
+      }
+    }
+    base += L * SIDES;
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+  g.setIndex(idx);
+  const m = new THREE.Mesh(g, propMat({ col: [0.012, 0.012, 0.014], par: [1, 0, 0.35, 0.2], thin: [0.009, 0.5], id: 0.77, side: THREE.DoubleSide }));
+  m.frustumCulled = false; scene.add(m);
+}
+
+// Ground, sky
+{
+  const g = new THREE.Mesh(new THREE.PlaneGeometry(1400, 1400), groundMat);
+  g.rotation.x = -Math.PI / 2; g.position.set(0, 0, -200); g.frustumCulled = false; g.layers.set(L_NOREFL); scene.add(g);
+  const s = new THREE.Mesh(new THREE.SphereGeometry(900, 32, 16), skyMat);
+  s.frustumCulled = false; s.renderOrder = -10; scene.add(s);
+}
+// Rain + splashes
+function seeded(count, material, order) {
+  const geo = new THREE.PlaneGeometry(1, 1), arr = new Float32Array(count * 4);
+  for (let i = 0; i < arr.length; i++) arr[i] = rnd();
+  geo.setAttribute('aSeed', new THREE.InstancedBufferAttribute(arr, 4));
+  const mesh = new THREE.InstancedMesh(geo, material, count);
+  mesh.frustumCulled = false; mesh.layers.set(L_NOREFL); mesh.renderOrder = order; scene.add(mesh); return mesh;
+}
+const RAIN_COUNT = 5200;
+seeded(RAIN_COUNT, rainMat, 5);
+seeded(900, splashMat, 4);
+// ───────────────────────────────────────────────────────────────────────────
+// 33 · Destructible buildings
+//
+// A cut is a plane. Each building keeps up to two settled planes and one live one
+// in a small float texture (5 texels per building):
+//   0, 1  settled cuts   — everything above either plane is gone
+//   2     the live cut   — above it is the piece now sliding away
+//   3     xyz slide offset of that piece, w heat of the fresh edge
+//   4     x how far the fallen piece has crumbled
+// The façade shader draws every building twice (stump + sliding top) and discards
+// by these planes; props and signs read the same texels and share their building's
+// fate. Nothing is re-meshed, so a cut costs one texture upload.
+// ───────────────────────────────────────────────────────────────────────────
+const NB = facades.length, BD = new Float32Array(NB * 5 * 4);
+const BT = new THREE.DataTexture(BD, 5, NB, THREE.RGBAFormat, THREE.FloatType);
+BT.minFilter = BT.magFilter = THREE.NearestFilter; BT.generateMipmaps = false; U.tB.value = BT;
+function bSet(i, k, x, y, z, w) { const o = (i * 5 + k) * 4; BD[o] = x; BD[o + 1] = y; BD[o + 2] = z; BD[o + 3] = w; BT.needsUpdate = true; }
+const bPlane = (i, k, p) => p ? bSet(i, k, p[0], p[1], p[2], p[3]) : bSet(i, k, 0, 1, 0, 1e6);
+const CUTS = [], RUIN = { n: 0 };
+function restoreAll() {                                    // ZERO puts every building back and sweeps the street
+  CUTS.length = 0; RUIN.n = 0; DEBRIS.clear(); DUST.clear();
+  for (const f of facades) { f.p1 = f.p2 = f.cut = null; for (let k = 0; k < 3; k++) bPlane(f.i, k, null); bSet(f.i, 3, 0, 0, 0, 0); bSet(f.i, 4, 0, 0, 0, 0); }
+}
+
+// ── rubble (instanced boxes on ballistic arcs, solved in the vertex shader) and dust ──
+const debMat = mat(GLSL_NOISE + /* glsl */`
+in vec4 aO; in vec4 aV;            // origin + birth time · velocity + size
+out vec3 vCol; out float vId; out float vAge;
+mat3 rot(vec3 a,float t){float c=cos(t),s=sin(t),o=1.-c;
+  return mat3(o*a.x*a.x+c,o*a.x*a.y+a.z*s,o*a.z*a.x-a.y*s,o*a.x*a.y-a.z*s,o*a.y*a.y+c,o*a.y*a.z+a.x*s,o*a.z*a.x+a.y*s,o*a.y*a.z-a.x*s,o*a.z*a.z+c);}
+void main(){
+  float sd=float(gl_InstanceID),t=uTime-aO.w,life=5.+2.5*h11(sd*.37);
+  if(t<0.||t>life||aV.w<=0.){gl_Position=vec4(2.,2.,2.,1.);return;}
+  const float g=22.;float sz=aV.w,hy=sz*.3;
+  float tb=(aV.y+sqrt(max(aV.y*aV.y+2.*g*max(aO.y-hy,0.),0.)))/g,ts=t;        // first time it meets the road
+  vec3 p;
+  if(t<tb)p=aO.xyz+aV.xyz*t-vec3(0.,.5*g*t*t,0.);
+  else{                                                   // one dead bounce, then it lies there
+    vec3 pb=vec3(aO.x+aV.x*tb,hy,aO.z+aV.z*tb),v2=vec3(aV.x*.4,(g*tb-aV.y)*.28,aV.z*.4);
+    float t2=min(t-tb,2.*v2.y/g);ts=tb+t2;
+    p=pb+v2*t2-vec3(0.,.5*g*t2*t2,0.);
+  }
+  vec3 ax=normalize(vec3(h11(sd*1.3)-.5,h11(sd*2.1)-.5,h11(sd*3.7)-.5)+1e-3);
+  mat3 R=rot(ax,ts*(2.+7.*h11(sd*.71)));
+  vec3 lp=R*(position*vec3(1.,.6,.8))*sz*(1.-smoothstep(life-.9,life,t));
+  vW=p+lp;vN=R*normal;vAge=t;vId=h11(sd*.913+.2);
+  vCol=vec3(.05,.048,.046)*(.5+h11(sd*5.1));
+  gl_Position=proj(vW);vCw=gl_Position.w;
+}`, /* glsl */`
+in vec3 vCol; in float vId; in float vAge;
+void main(){
+  vec3 N=normalize(vN),V=normalize(uEye-vW);
+  vec3 col=lights(vW,N,V,vCol,.75,0.,1.);
+  col+=(.5+.5*cos(6.28318*(vId+vAge*.7+vec3(0.,.33,.67))))*exp(-vAge*4.)*1.1;      // still hot from the cut
+  oC=vec4(fog(col,vW),0.);oA=aux(N,.3+.5*cel(N),vId);
+}`);
+const dustMat = mat(GLSL_NOISE + RAIN_COMMON + /* glsl */`
+in vec4 aO; in vec4 aV; out vec2 vQ; out vec4 vCol;
+void main(){
+  float sd=float(gl_InstanceID),t=uTime-aO.w,life=2.4+1.*h11(sd*.57);
+  if(t<0.||t>life||aV.w<=0.){gl_Position=vec4(2.,2.,2.,1.);return;}
+  vec3 c=aO.xyz+aV.xyz*(1.-exp(-t*1.4))/1.4+vec3(0.,.35*t,0.);
+  float sz=aV.w*(.5+.9*sqrt(t));
+  vec3 rt=vec3(viewMatrix[0][0],viewMatrix[1][0],viewMatrix[2][0]),up=vec3(viewMatrix[0][1],viewMatrix[1][1],viewMatrix[2][1]);
+  vW=c+(rt*(uv.x-.5)+up*(uv.y-.5))*sz*2.;vN=vec3(0.,1.,0.);vQ=uv;
+  float k=smoothstep(0.,.25,t)*(1.-smoothstep(life*.45,life,t));
+  vCol=vec4((min(gather(c)*.006,vec3(.22))+vec3(.004,.005,.006))*k*(1.-inkAt(c)),k);       // dust is lit by whatever neon it drifts through
+  gl_Position=proj(vW);vCw=gl_Position.w;
+}`, /* glsl */`
+in vec2 vQ; in vec4 vCol;
+void main(){
+  float r=length(vQ-.5)*2.,n=fbm(vQ*3.+vCol.a*2.+vW.xz*.3);
+  float a=(1.-smoothstep(.15,1.,r))*n*1.6;
+  float st=step(.74,h21(floor(gl_FragCoord.xy*.5)))*a*vCol.a;             // on paper: a stipple of pencil dust
+  oC=vec4(vCol.rgb*a*fogTr(vW),st*.3);oA=vec4(0.);
+}`, {}, { ...BLEND_ADD, side: THREE.DoubleSide });
+function spawner(count, geo, material, order) {            // a ring buffer of particles, written a few at a time
+  const o = new Float32Array(count * 4), v = new Float32Array(count * 4);
+  const ao = new THREE.InstancedBufferAttribute(o, 4), av = new THREE.InstancedBufferAttribute(v, 4);
+  ao.setUsage(THREE.DynamicDrawUsage); av.setUsage(THREE.DynamicDrawUsage);
+  geo.setAttribute('aO', ao); geo.setAttribute('aV', av);
+  const mesh = new THREE.InstancedMesh(geo, material, count); mesh.frustumCulled = false; mesh.renderOrder = order; scene.add(mesh);
+  let i = 0;
+  return { mesh, clear() { v.fill(0); av.needsUpdate = true; }, emit(x, y, z, vx, vy, vz, size) {
+    const k = i * 4; o[k] = x; o[k + 1] = y; o[k + 2] = z; o[k + 3] = U.uTime.value; v[k] = vx; v[k + 1] = vy; v[k + 2] = vz; v[k + 3] = size;
+    i = (i + 1) % count; ao.needsUpdate = av.needsUpdate = true;
+  } };
+}
+const DEBRIS = spawner(640, new THREE.BoxGeometry(1, 1, 1), debMat, 0), DUST = spawner(140, new THREE.PlaneGeometry(1, 1), dustMat, 7);
+DUST.mesh.layers.set(L_NOREFL);
+function rubble(x, y, z, n, spread, power, size) {
+  for (let k = 0; k < n; k++) {
+    const a = Math.random() * 6.283, r = Math.sqrt(Math.random()) * spread, sp = (0.35 + Math.random()) * power;
+    DEBRIS.emit(x + Math.cos(a) * r, y + Math.random() * 2.5, z + Math.sin(a) * r, Math.cos(a) * sp * 0.55, sp * (0.5 + Math.random() * 0.8), Math.sin(a) * sp * 0.55, size * (0.35 + Math.random() * 1.3));
+  }
+}
+function dustCloud(x, y, z, n, spread, size) {
+  for (let k = 0; k < n; k++) {
+    const a = Math.random() * 6.283, r = Math.sqrt(Math.random()) * spread;
+    DUST.emit(x + Math.cos(a) * r, y + Math.random() * 2, z + Math.sin(a) * r, Math.cos(a) * (2 + Math.random() * 4), 0.4 + Math.random() * 1.6, Math.sin(a) * (2 + Math.random() * 4), size * (0.6 + Math.random()));
+  }
+}
+
+// ── cutting ──
+const planeY = (p, x, z) => p ? (p[3] - p[0] * x - p[2] * z) / p[1] : 1e6;       // height of a cut plane above a ground point
+const _ca = new THREE.Vector3(), _cb = new THREE.Vector3(), _cc = new THREE.Vector3(), _cn = new THREE.Vector3();
+// The wound drawn on screen is a line; seen from the lens that line is a plane edge-on.
+// The nearest buildings the plane passes through, in front of the lens, are cut along it,
+// and their tops slide off along the line itself, toward its low end — the picture's two
+// halves sliding apart, but in the world.
+const CORNERS = f => [[f.x0, f.zb], [f.x1, f.zb], [f.x0, f.zf], [f.x1, f.zf]];
+function severWorld(ux, uy, ang, sgn = 1) {
+  const nx = ux * 2 - 1, ny = uy * 2 - 1;
+  _ca.set(nx, ny, -0.5).unproject(camera); _cb.set(nx, ny, 0.9).unproject(camera);
+  _cc.set(nx + Math.cos(ang) / camera.aspect * 0.6, ny + Math.sin(ang) * 0.6, -0.5).unproject(camera);
+  const lx = _cc.x - _ca.x, ly = _cc.y - _ca.y, lz = _cc.z - _ca.z, ll = Math.hypot(lx, ly, lz) || 1;
+  const s = ly / ll < -0.04 ? 1 : ly / ll > 0.04 ? -1 : sgn, dir = [lx / ll * s, ly / ll * s, lz / ll * s];
+  _cn.subVectors(_cb, _ca).cross(_cc.sub(_ca)).normalize(); if (_cn.y < 0) _cn.negate();
+  if (_cn.y < 0.25) return 0;                              // too steep: nothing would be left standing on it
+  const P = [_cn.x, _cn.y, _cn.z, _cn.dot(_ca)], cand = [];
+  for (const f of facades) {
+    const dist = Math.hypot(f.x - HS.x, f.z - HS.z);
+    if (f.cut || dist > 115) continue;
+    _cb.set(f.x, Math.min(f.h * 0.5, 12), f.z).project(camera);
+    if (Math.abs(_cb.x) > 1.35 || _cb.z > 1 || _cb.z < -1) continue;          // off to the side, behind, or clipped away
+    const cy = planeY(P, f.x, f.z);
+    if (cy < 2.2) continue;                                // the blade passes under it, or would raze it at the kerb
+    let takes = false, u1 = true, u2 = true;
+    for (const [x, z] of CORNERS(f)) {
+      const y = planeY(P, x, z), y1 = planeY(f.p1, x, z), y2 = planeY(f.p2, x, z);
+      if (y < Math.min(f.h, y1, y2) - 0.6) takes = true; if (y > y1 + 0.01) u1 = false; if (y > y2 + 0.01) u2 = false;
+    }
+    if (!takes || (f.p1 && f.p2 && !u1 && !u2)) continue;  // passes over what is left — or it already carries two cuts and would need a third
+    cand.push({ f, dist, cy });
+  }
+  cand.sort((a, b) => a.dist - b.dist);
+  const n = Math.min(cand.length, 7);                      // one stroke takes the seven nearest
+  for (let k = 0; k < n; k++) startCut(cand[k].f, P, cand[k].cy, dir);
+  return n;
+}
+function startCut(f, P, cy, dir) {
+  const hl = Math.hypot(dir[0], dir[2]) || 1;
+  f.cut = { P, t: 0, d: dir, v: 1.6, acc: 9.8 * Math.max(Math.abs(dir[1]), 0.26) * 1.3, off: [0, 0, 0], vy: 0, phase: 0, cy, dis: 0,
+    reach: 0.5 * (Math.abs(dir[0] / hl) * f.sx + Math.abs(dir[2] / hl) * f.sz) + 1.5 };
+  CUTS.push(f); bPlane(f.i, 2, P); bSet(f.i, 3, 0, 0, 0, 1); bSet(f.i, 4, 0, 0, 0, 0);
+  for (let k = 0; k < 7; k++) {                            // chips fly off the cut line
+    const u = Math.random(), e = Math.floor(Math.random() * 4);
+    const x = e < 2 ? lerp(f.x0, f.x1, u) : (e === 2 ? f.x0 : f.x1), z = e < 2 ? (e ? f.zf : f.zb) : lerp(f.zb, f.zf, u), y = planeY(P, x, z);
+    if (y > 0.2 && y < f.h) rubble(x, y, z, 2, 0.3, 5, 0.14);
+  }
+}
+function crash(f, c) {                                     // the sliced top reaches the street
+  const x = f.x + c.off[0], z = f.z + c.off[2], big = clamp(Math.sqrt(f.sx * f.sz) / 16, 0.6, 1.6);
+  rubble(x, 0.3, z, Math.round(40 * big), Math.min(f.sx, f.sz) * 0.5, 12 * big, 0.34);
+  dustCloud(x, 0.4, z, Math.round(6 * big), Math.min(f.sx, f.sz) * 0.4, 1.7 * big);
+  const near = clamp(1.5 - Math.hypot(x - HS.x, z - HS.z) / 55, 0.15, 1);
+  FX.shake = Math.max(FX.shake, near * big); S.kick.v += 2.2 * near; MS.glitch = Math.max(MS.glitch, 0.6 * near); RUIN.n++;
+  AUDIO.fx('crash', near);
+}
+function destroyTick(dt) {                                 // dt is world time: it stops with the rain
+  for (let i = CUTS.length - 1; i >= 0; i--) {
+    const f = CUTS[i], c = f.cut, o = c.off;
+    c.t += dt;
+    if (c.phase === 0) {                                   // slide along the cut until it clears its base
+      c.v += c.acc * dt; o[0] += c.d[0] * c.v * dt; o[1] += c.d[1] * c.v * dt; o[2] += c.d[2] * c.v * dt;
+      if (Math.hypot(o[0], o[2]) > c.reach || c.t > 2.6) { c.phase = 1; c.vy = c.d[1] * c.v; }
+    } else {                                               // then fall; once down, crumble
+      const k = c.phase === 1 ? 1 : 0.2;
+      if (c.phase === 1) c.vy -= 24 * dt; else c.vy = -3.5;
+      o[0] += c.d[0] * c.v * dt * k; o[2] += c.d[2] * c.v * dt * k; o[1] += c.vy * dt;
+      if (c.phase === 1 && -o[1] > c.cy * 0.85) { c.phase = 2; crash(f, c); }
+      if (c.phase === 2) c.dis = Math.min(1, c.dis + dt * 0.85);
+    }
+    bSet(f.i, 3, o[0], o[1], o[2], Math.exp(-c.t * 0.8)); bSet(f.i, 4, c.dis, 0, 0, 0);
+    if (c.dis >= 1) {                                      // settle. A stump keeps two planes: the new one replaces any it lies wholly under
+      const P = c.P, cs = CORNERS(f), under = q => !!q && cs.every(([x, z]) => planeY(P, x, z) <= planeY(q, x, z) + 0.01);
+      const u1 = under(f.p1), u2 = under(f.p2);
+      if (u1 && u2) { f.p1 = P; f.p2 = null; } else if (u1 || !f.p1) f.p1 = P; else f.p2 = P;
+      bPlane(f.i, 0, f.p1); bPlane(f.i, 1, f.p2); bPlane(f.i, 2, null); bSet(f.i, 3, 0, 0, 0, 0); bSet(f.i, 4, 0, 0, 0, 0);
+      f.cut = null; CUTS.splice(i, 1);
+    }
+  }
+}
+restoreAll();
+// ───────────────────────────────────────────────────────────────────────────
+// 40 · The protagonist — back to us, long coat, clear vinyl umbrella.
+//      Solid sumi silhouette on paper; a rim-lit shape against neon in 3D.
+// ───────────────────────────────────────────────────────────────────────────
+const heroRoot = new THREE.Group(); scene.add(heroRoot);          // where he stands (and the squash of a Fold Step)
+const hero = new THREE.Group(); hero.rotation.order = 'YXZ'; heroRoot.add(hero);   // which way he faces
+const heroParts = {};
+function hpart(name, geo, o, parent = hero) {
+  const m = new THREE.Mesh(geo, propMat({ rim: 1, ...o }));
+  m.frustumCulled = false; parent.add(m); heroParts[name] = m; return m;
+}
+{
+  const INK = [1, 0, 0.38, 0.05], cloth = [0.011, 0.011, 0.015];
+  // legs + shoes (weight on the left leg)
+  for (const s of [-1, 1]) {
+    const leg = hpart('leg' + s, new THREE.CylinderGeometry(0.07, 0.056, 0.8, 12), { col: [0.008, 0.008, 0.011], par: INK, id: 0.21 });
+    leg.position.set(s * 0.085, 0.47, s > 0 ? -0.03 : 0.02); leg.rotation.z = s * -0.035;
+    const shoe = hpart('shoe' + s, new THREE.BoxGeometry(0.1, 0.075, 0.27), { col: [0.006, 0.006, 0.008], par: [1, 0, 0.25, 0.1], id: 0.23 });
+    shoe.position.set(s * 0.09, 0.04, (s > 0 ? -0.03 : 0.02) - 0.04); shoe.rotation.y = s * -0.12;
+  }
+  // coat: lathe profile, flattened front-to-back; the hem flutters in the vertex shader
+  const prof = [[0.0, 0.5], [0.275, 0.5], [0.268, 0.56], [0.235, 0.8], [0.192, 1.03], [0.2, 1.2], [0.212, 1.33], [0.2, 1.41], [0.13, 1.455], [0.062, 1.475], [0.0, 1.48]]
+    .map(p => new THREE.Vector2(p[0], p[1]));
+  const coat = hpart('coat', new THREE.LatheGeometry(prof, 28), { col: cloth, par: INK, id: 0.31, flut: [0.022, 1.02, 0.5, 0], side: THREE.DoubleSide });
+  coat.scale.set(1, 1, 0.66);
+  const belt = hpart('belt', new THREE.TorusGeometry(0.197, 0.014, 6, 28), { col: [0.02, 0.02, 0.024], par: [1, 0, 0.3, 0.3], id: 0.33 });
+  belt.rotation.x = Math.PI / 2; belt.position.y = 1.03; belt.scale.set(1, 0.66, 1);
+  // head, hair, neck, scarf
+  hpart('neck', new THREE.CylinderGeometry(0.045, 0.05, 0.1, 10), { col: [0.3, 0.2, 0.15], par: [0.05, 0, 0.5, 0], id: 0.41 }).position.set(0, 1.5, 0);
+  const head = new THREE.Group(); head.position.set(0, 1.615, -0.005); hero.add(head); heroParts.head = head;
+  hpart('skull', new THREE.SphereGeometry(0.102, 20, 14), { col: [0.3, 0.2, 0.15], par: [0.05, 0, 0.5, 0], id: 0.43 }, head).scale.set(0.94, 1.08, 1);
+  const hair = hpart('hair', new THREE.SphereGeometry(0.11, 20, 14, 0, Math.PI * 2, 0, Math.PI * 0.62), { col: [0.006, 0.006, 0.008], par: [1, 0, 0.3, 0.1], id: 0.45 }, head);
+  hair.position.set(0, 0.012, 0.012); hair.rotation.x = 0.35; hair.scale.set(0.98, 1.08, 1.06);
+  const fringe = hpart('fringe', new THREE.SphereGeometry(0.108, 16, 8, 0, Math.PI * 2, 0, Math.PI * 0.34), { col: [0.006, 0.006, 0.008], par: [1, 0, 0.3, 0.1], id: 0.45 }, head);
+  fringe.position.set(0, 0.016, -0.008); fringe.rotation.x = -0.62; fringe.scale.set(0.99, 1.06, 1.02);   // seen when he turns to face us
+  const scarf = hpart('scarf', new THREE.TorusGeometry(0.085, 0.042, 8, 20), { col: [0.42, 0.05, 0.04], par: [0.0, 0, 0.7, 0], id: 0.47 });
+  scarf.rotation.x = Math.PI / 2 - 0.12; scarf.position.set(0, 1.475, 0.005); scarf.scale.set(1.1, 0.9, 1);
+  const tail = hpart('tail', new THREE.BoxGeometry(0.09, 0.42, 0.025), { col: [0.42, 0.05, 0.04], par: [0.0, 0, 0.7, 0], id: 0.48, flut: [0.03, 0.2, -0.21, 2] });
+  tail.position.set(-0.07, 1.26, 0.145); tail.rotation.set(0.06, 0, 0.08);
+  // left arm hangs, hand in pocket; right arm is bent up to the umbrella grip
+  const armL = hpart('armL', new THREE.CapsuleGeometry(0.052, 0.5, 4, 10), { col: cloth, par: INK, id: 0.51 });
+  armL.position.set(-0.245, 1.1, -0.01); armL.rotation.z = -0.1;
+  const armU = hpart('armU', new THREE.CapsuleGeometry(0.052, 0.24, 4, 10), { col: cloth, par: INK, id: 0.53 });
+  armU.position.set(0.25, 1.26, -0.04); armU.rotation.set(0.35, 0, 0.12);
+  const armF = hpart('armF', new THREE.CapsuleGeometry(0.046, 0.24, 4, 10), { col: cloth, par: INK, id: 0.55 });
+  armF.position.set(0.215, 1.22, -0.15); armF.rotation.set(-0.95, 0, -0.35);
+  hpart('hand', new THREE.SphereGeometry(0.042, 10, 8), { col: [0.3, 0.2, 0.15], par: [0.05, 0, 0.5, 0], id: 0.57 }).position.set(0.165, 1.31, -0.2);
+  // satchel on a strap
+  const bag = hpart('bag', new THREE.BoxGeometry(0.1, 0.27, 0.34), { col: [0.05, 0.035, 0.025], par: [0.45, 0, 0.5, 0.1], id: 0.61 });
+  bag.position.set(-0.285, 0.9, 0.03); bag.rotation.z = 0.06;
+  const strap = hpart('strap', new THREE.BoxGeometry(0.03, 0.74, 0.012), { col: [0.05, 0.035, 0.025], par: [0.0, 0, 0.5, 0.1], id: 0.63 });
+  strap.position.set(-0.03, 1.2, 0.137); strap.rotation.z = -0.72;
+
+  // umbrella: pivots at the grip
+  const umb = new THREE.Group(); umb.position.set(0.165, 1.3, -0.2); hero.add(umb); heroParts.umb = umb;
+  hpart('shaft', new THREE.CylinderGeometry(0.0075, 0.0075, 1.02, 8), { col: [0.5, 0.52, 0.55], par: [1, 0, 0.2, 1], id: 0.71, thin: [0.0075, 0.55] }, umb).position.y = 0.36;
+  const grip = hpart('grip', new THREE.TorusGeometry(0.035, 0.012, 6, 12, Math.PI), { col: [0.015, 0.015, 0.018], par: [1, 0, 0.4, 0], id: 0.72 }, umb);
+  grip.position.set(0.035, -0.15, 0); grip.rotation.z = Math.PI;
+  hpart('tip', new THREE.ConeGeometry(0.012, 0.09, 8), { col: [0.5, 0.52, 0.55], par: [1, 0, 0.2, 1], id: 0.73 }, umb).position.y = 0.915;
+  // canopy: 8 gores, scalloped between ribs
+  const R = 0.64, Dp = 0.235, NA = 64, NR = 12, pos = [], uvs = [], idx = [];
+  for (let j = 0; j <= NR; j++) for (let i = 0; i <= NA; i++) {
+    const th = (i / NA) * Math.PI * 2, t = j / NR, s = Math.sin(4 * th) ** 2;
+    const r = R * Math.sin(t * 1.32) / Math.sin(1.32) * (1 - 0.075 * t * t * s);
+    pos.push(Math.cos(th) * r, -Dp * t * t * (1 - 0.22 * s * t), Math.sin(th) * r); uvs.push(i / NA, t);
+  }
+  for (let j = 0; j < NR; j++) for (let i = 0; i < NA; i++) { const a = j * (NA + 1) + i, b = a + 1, c = a + NA + 1, d = c + 1; idx.push(a, b, c, b, d, c); }
+  const cg = new THREE.BufferGeometry();
+  cg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); cg.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  cg.setIndex(idx); cg.computeVertexNormals();
+  const canopy = new THREE.Mesh(cg, canopyMat); canopy.position.y = 0.87; canopy.frustumCulled = false; canopy.renderOrder = 1; umb.add(canopy); heroParts.canopy = canopy;
+  const ribG = new THREE.CylinderGeometry(0.004, 0.004, 1, 5);
+  for (let k = 0; k < 8; k++) {                           // stretchers from the runner up to each rib
+    const th = (k / 8) * Math.PI * 2, a = new THREE.Vector3(0, 0.56, 0), b = new THREE.Vector3(Math.cos(th) * 0.36, 0.87 - Dp * 0.33, Math.sin(th) * 0.36);
+    const rb = hpart('rib' + k, ribG, { col: [0.5, 0.52, 0.55], par: [1, 0, 0.2, 1], id: 0.74, thin: [0.004, 0.42] }, umb);
+    rb.position.copy(a).add(b).multiplyScalar(0.5); rb.scale.y = a.distanceTo(b);
+    rb.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), b.clone().sub(a).normalize());
+  }
+  umb.rotation.set(0.1, 0, -0.07);
+}
+// Where he is and what his body is doing. Written by 65-moves, read here.
+const HS = { x: 0, z: 0, vx: 0, vz: 0, ix: 0, iz: 0, yaw: 0, speed: 0, gait: 0, walk: 0, lev: 0, levY: 0, sq: 1,
+  rx: new Spring(0, 22), rz: new Spring(0, 22), tw: new Spring(0, 18), up: new Spring(0, 12) };   // umbrella swing, body twist, lift
+// Breath and sway at rest; a stride when he walks; dangling limbs when gravity lets go of him.
+function heroUpdate(t, dt) {
+  const P = heroParts, br = Math.sin(t * 1.35), br2 = Math.sin(t * 0.47 + 1.0), w = HS.gait, lv = HS.lev;
+  HS.walk += dt * HS.speed * 3.1;                          // one full stride every 2 m
+  const sw = Math.sin(HS.walk), cw = Math.cos(HS.walk);
+  heroRoot.position.set(HS.x, HS.levY, HS.z); heroRoot.scale.set(HS.sq, 1 + (1 - HS.sq) * 0.22, 1);
+  hero.position.y = 0.03 * w * (1 - lv) * Math.abs(cw);
+  hero.rotation.set(-0.075 * w + 0.06 * lv * Math.sin(t * 0.7), HS.yaw + 0.015 * Math.sin(t * 0.3) + HS.tw.x, 0.03 * lv * Math.sin(t * 0.9));
+  for (const s of [-1, 1]) {                               // legs swing from the hip (y = 0.87)
+    const z0 = s > 0 ? -0.03 : 0.02, a = (1 - lv) * 0.6 * w * sw * s + lv * (0.16 * Math.sin(t * 0.9 + s) - 0.1), ca = Math.cos(a), sa = Math.sin(a);
+    const leg = P['leg' + s], shoe = P['shoe' + s], lift = (1 - lv) * w * 0.07 * Math.max(0, cw * s);
+    leg.rotation.x = a; leg.position.set(s * 0.085, 0.87 - 0.4 * ca, z0 - 0.4 * sa);
+    shoe.rotation.x = a * 0.75 - 0.55 * lv; shoe.position.set(s * 0.09, Math.max(0.04, 0.87 - 0.83 * ca + 0.04 * sa) + lift, z0 - 0.83 * sa - 0.04 * ca);
+  }
+  const b = (1 - lv) * 0.5 * w * sw + lv * 0.12 * Math.sin(t * 0.8);        // the free arm swings with the opposite leg
+  P.armL.rotation.set(b, 0, -0.1 + 0.006 * br - 0.25 * lv); P.armL.position.set(-0.245 - 0.05 * lv, 1.38 - 0.28 * Math.cos(b), -0.01 - 0.28 * Math.sin(b));
+  P.coat.scale.set(1 + 0.012 * br, 1 + 0.004 * br, 0.66 + 0.014 * br);
+  P.coat.material.uniforms.uFlut.value.x = 0.022 + 0.03 * w + 0.05 * lv;
+  P.tail.material.uniforms.uFlut.value.x = 0.03 + 0.05 * w + 0.06 * lv;
+  P.head.rotation.set(-0.1 + 0.02 * br2 + 0.12 * lv, (0.16 * Math.sin(t * 0.21) + 0.05) * (1 - w), 0.02 * Math.sin(t * 0.33));
+  P.head.position.y = 1.615 + 0.004 * br;
+  P.umb.rotation.set(0.1 + 0.022 * Math.sin(t * 0.9 + 0.4) + 0.008 * Math.sin(t * 3.1) + 0.04 * w * sw + HS.rx.x, 0.03 * Math.sin(t * 0.4), -0.07 + 0.026 * Math.sin(t * 0.7) + HS.rz.x);
+  P.umb.position.y = 1.3 + 0.004 * br + HS.up.x;
+}
+// Afterimages for the Fold Step: five frozen copies of his silhouette, each with its own fading material.
+const ghosts = [], _gi = new THREE.Matrix4();
+for (let g = 0; g < 5; g++) {
+  const m = ghostMat(), grp = new THREE.Group(); grp.visible = false; scene.add(grp);
+  const items = ['leg-1', 'leg1', 'coat', 'skull', 'hair', 'armL', 'armU', 'armF', 'bag', 'shaft', 'canopy'].map(n => {
+    const src = heroParts[n], k = new THREE.Mesh(src.geometry, m);
+    k.matrixAutoUpdate = false; k.frustumCulled = false; k.renderOrder = 6; grp.add(k); return { src, k };
+  });
+  ghosts.push({ grp, m, items, a: 0 });
+}
+function ghostSpawn(i, x, y, z, hue, a) {                  // copy the pose he has right now to (x, y, z)
+  const g = ghosts[i]; heroRoot.updateMatrixWorld(true); _gi.copy(heroRoot.matrixWorld).invert();
+  for (const it of g.items) { it.k.matrix.multiplyMatrices(_gi, it.src.matrixWorld); it.k.matrixWorldNeedsUpdate = true; }
+  g.grp.position.set(x, y, z); g.a = a; g.m.uniforms.uHue.value = hue; g.m.uniforms.uA.value = a; g.grp.visible = true;
+}
+function ghostsUpdate(dt) {
+  for (const g of ghosts) if (g.grp.visible) { g.a -= dt * 2.1; g.m.uniforms.uA.value = Math.max(0, g.a); if (g.a <= 0) g.grp.visible = false; }
+}
+// ───────────────────────────────────────────────────────────────────────────
+// 50 · Post pipeline, part 1 — render targets, G-buffer + mirror pass, and the
+//      RESOLVE pass that decides, per pixel, whether the world is still a
+//      drawing, a neon wireframe, or fully materialised.
+// ───────────────────────────────────────────────────────────────────────────
+const depthTex = new THREE.DepthTexture(2, 2);
+depthTex.type = THREE.FloatType; depthTex.format = THREE.DepthFormat;
+depthTex.minFilter = depthTex.magFilter = THREE.NearestFilter;
+const HDR = { type: THREE.HalfFloatType, format: THREE.RGBAFormat, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, stencilBuffer: false };
+const gRT = new THREE.WebGLRenderTarget(2, 2, { ...HDR, count: 2, samples: Q.msaa, depthBuffer: true, depthTexture: depthTex });
+const mirrorRT = new THREE.WebGLRenderTarget(2, 2, { ...HDR, minFilter: THREE.LinearMipmapLinearFilter, generateMipmaps: true, depthBuffer: true });
+const resolveRT = new THREE.WebGLRenderTarget(2, 2, { ...HDR, count: 2, depthBuffer: false });
+U.tMirror.value = mirrorRT.texture;
+
+const FS_VS = /* glsl */`out vec2 vUv;void main(){vUv=uv;gl_Position=vec4(position.xy,0.,1.);}`;
+function fsMat(fs, uniforms, opts = {}) {
+  return new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, uniforms, vertexShader: FS_VS, fragmentShader: fs, depthTest: false, depthWrite: false, ...opts });
+}
+
+class GBufferPass extends Pass {
+  constructor() { super(); this.needsSwap = false; }
+  render(renderer) {
+    const eye = U.uEye.value, cp = camera.position;
+    if (U.uWaveR.value > 0.02 || U.uFold.value.w > 0.05) {                          // wet-ground mirror: same scene, world reflected in y = 0
+      U.uMirror.value = -1; eye.set(cp.x, -cp.y, cp.z); U.uRes.value.set(mirrorRT.width, mirrorRT.height);
+      camera.layers.set(L_MAIN);
+      renderer.setRenderTarget(mirrorRT); renderer.clear(); renderer.render(scene, camera);
+    }
+    U.uMirror.value = 1; eye.copy(cp); U.uRes.value.set(gRT.width, gRT.height);
+    camera.layers.enableAll();
+    renderer.setRenderTarget(gRT); renderer.clear(); renderer.render(scene, camera);
+  }
+}
+
+const RU = {
+  tC: { value: gRT.textures[0] }, tA: { value: gRT.textures[1] }, tD: { value: depthTex },
+  uCamW: { value: camera.matrixWorld }, uPr: { value: new THREE.Vector4() }, uPz: { value: new THREE.Vector4() }, uRes: { value: new THREE.Vector2(1, 1) },
+  uHero: { value: HERO }, uFlat: U.uFlat, uFocus: U.uFocus, uWaveR: U.uWaveR, uTime: U.uTime,
+  uFold: U.uFold, uShockR: { value: 0 }, uShockA: { value: 0 }, uLine: { value: 1.2 }, uGate: { value: 0 }, uBoil: { value: 0 },
+};
+const resolveMat = fsMat(/* glsl */`
+layout(location=0) out vec4 o0;          // rgb: HDR light (zero where the page is still paper)   a: refraction strength of the wavefront
+layout(location=1) out vec4 o1;          // rgb: the drawing (display-referred)                    a: reveal 0 paper → 1 world
+in vec2 vUv;
+uniform sampler2D tC,tA,tD;
+uniform mat4 uCamW; uniform vec4 uPr,uPz; uniform vec2 uRes; uniform vec3 uHero;
+uniform float uFlat,uFocus,uWaveR,uTime,uShockR,uShockA,uLine,uGate,uBoil; uniform vec4 uFold;
+${GLSL_NOISE}
+float vz(float d){float n=d*2.-1.;return (uPz.y-n*uPz.w)/(n*uPz.z-uPz.x);}  // view z from depth (general projective z/w rows)
+float cw(float z){return uPz.z*z+uPz.w;}                                  // clip w at view z
+vec3 wpos(vec2 uv,float z){float w=cw(z);vec2 n=uv*2.-1.;                  // inverse projection, flatten included
+  return (uCamW*vec4(n.x*w/uPr.x,n.y*w/uPr.y,z,1.)).xyz;}
+float sq(float x){return x*x;}
+vec3 spectrum(float t){return .5+.5*cos(6.28318*(t+vec3(0.,.33,.67)));}
+void main(){
+  vec2 px=1./uRes,fc=vUv*uRes;
+  // the pen never follows the model exactly: low-frequency tremor, re-drawn a few times a second
+  vec2 wob=(vec2(vn(fc/70.+uBoil),vn(fc/70.+31.7+uBoil))-.5)*1.7*px;
+  vec2 uv=vUv+wob;
+  vec4 C=texture(tC,vUv),A=texture(tA,uv);
+  float z=vz(texture(tD,vUv).x);vec3 W=wpos(vUv,z);
+  float dist=min(length(W-uHero),430.);
+  // ── Roberts-cross edges on depth, normal and line-id ──
+  float lw=uLine*(.82+.42*vn(fc/37.+uBoil*2.));                           // pen pressure
+  vec2 e=px*lw;
+  vec2 q0=uv-e,q1=uv+e,q2=uv+vec2(e.x,-e.y),q3=uv+vec2(-e.x,e.y);
+  vec4 a0=texture(tA,q0),a1=texture(tA,q1),a2=texture(tA,q2),a3=texture(tA,q3);
+  float z0=vz(texture(tD,q0).x),z1=vz(texture(tD,q1).x),z2=vz(texture(tD,q2).x),z3=vz(texture(tD,q3).x);
+  float nE=length(a0.xy-a1.xy)+length(a2.xy-a3.xy);
+  float iE=abs(a0.w-a1.w)+abs(a2.w-a3.w);
+  vec2 nxy=A.xy*2.-1.;float nz=sqrt(max(1.-dot(nxy,nxy),0.));
+  float wpx=2.*cw(z)/(uPr.y*uRes.y);                        // metres per pixel at this depth
+  float slope=sqrt(max(1.-nz*nz,0.))/max(nz,.05);
+  float zE=(abs(z0-z1)+abs(z2-z3))/(wpx*lw*2.83*(1.+2.*slope)+.02);        // jump vs. what a tilted plane would give
+  float edge=max(max(smoothstep(.22,.5,nE)*.9,smoothstep(.004,.03,iE)*.8),smoothstep(2.2,4.,zE));
+  // ── the drawing: cel bands → hatch / cross-hatch / solid sumi, on fibrous paper ──
+  float tone=A.z;vec2 hp=fc/uLine;
+  float hn=vn(hp*.045);
+  float l1=abs(fract((hp.x+hp.y)/6.5+hn*.3)-.5)*2.,l2=abs(fract((hp.x-hp.y)/6.5+hn*.3+.3)-.5)*2.;
+  float t1=smoothstep(.24,.42,tone),t2=smoothstep(.52,.7,tone),t3=smoothstep(.84,.93,tone);
+  float h1=t1*(1.-smoothstep(.16,.38,l1+(1.-t1)*.3)),h2=t2*(1.-smoothstep(.16,.38,l2));
+  float ink=max(max(max(h1,h2),t3),edge);
+  ink=max(ink,clamp(C.a,0.,1.)*.92);                                      // rain strokes, hologram ghosts
+  vec3 paper=vec3(.925,.893,.826)*(1.-.04*fbm(fc*.011/uLine)-.028*vn(fc*.9+uBoil*13.));
+  paper*=1.-.11*smoothstep(.32,.86,length(vUv-.5));
+  vec3 inkRGB=mix(paper,vec3(.082,.078,.092),clamp(ink*(.86+.14*vn(fc*.35)),0.,1.));
+  // ── the shockwave ──  s<0 ahead of the front (paper), 0..1 the wireframe band, >1 materialised
+  float nse=fbm(W.xz*.32+W.y*.21+uTime*.07)*2.-1.;
+  float wv=1.2+.1*uWaveR;
+  float s=(uWaveR-dist+nse*wv*.4)/wv-.7*(1.-smoothstep(0.,2.5,uWaveR));
+  float r=smoothstep(0.,.32,s),matz=smoothstep(.38,1.15,s);
+  // FLATLAND: inside the thrown sphere the dimension is inverted — world becomes drawing, drawing becomes world
+  float fl=length(W-uFold.xyz),fd=uFold.w-fl+nse*.3,fon=step(.02,uFold.w);
+  float fm=smoothstep(0.,.16+.03*uFold.w,fd)*fon;
+  r=mix(r,1.-r,fm);matz=mix(matz,1.-matz,fm);
+  vec3 fband=vec3(exp(-sq((fd+.1)/.09)),exp(-sq(fd/.09)),exp(-sq((fd-.1)/.09)))*fon;
+  vec3 ffront=fband*(.5+1.2*spectrum(.9*(1.-nz)+fl*.35+uTime*.22))*(3.5+8.*edge);
+  vec3 Nw=mat3(uCamW)*vec3(nxy,nz);
+  vec3 gq=W*.5,gf=abs(fract(gq-.5)-.5)/max(fwidth(gq),1e-4);               // 2 m world lattice
+  vec3 gl3=(1.-smoothstep(0.,1.3,gf))*(1.-abs(Nw));
+  float grid=max(max(gl3.x,gl3.y),gl3.z)/(1.+dist*.035);
+  vec3 wcol=mix(vec3(.04,.85,1.),vec3(1.,.1,.55),.5+.5*sin(dist*.33-uTime*1.4+W.y*.25));
+  vec3 hdr=mix(vec3(.002,.004,.012)+wcol*(edge*5.+grid*.7),C.rgb,matz);
+  hdr+=wcol*edge*2.2*matz*(1.-smoothstep(1.15,2.4,s));                     // lines keep glowing a beat after the surface forms
+  // chromatic dispersion: three fronts, red leads and blue trails; hue also turns with facing like a thin film
+  const float sg=.085;
+  vec3 band=vec3(exp(-sq((s+.1)/sg)),exp(-sq(s/sg)),exp(-sq((s-.1)/sg)));
+  vec3 irid=spectrum(.85*(1.-nz)+dist*.045-uTime*.08+nse*.25);
+  vec3 front=band*(.55+1.15*irid)*(5.+9.*edge)*uGate;
+  // kinetic ring thrown off when bullet-time is released
+  float sw=1.+.06*uShockR,ss=(uShockR-dist)/sw;
+  vec3 sband=vec3(exp(-sq((ss+.28)/.3)),exp(-sq(ss/.3)),exp(-sq((ss-.28)/.3)))*uShockA;
+  vec3 shock=sband*(.5+spectrum(dist*.06+.6*(1.-nz)-uTime*.3))*(2.5+6.*edge);
+  float bandS=exp(-sq(s/.16))*uGate+exp(-sq(ss/.5))*uShockA*1.4;
+  o0=vec4(hdr*r+front+ffront+shock*(.35+.65*r),bandS+fband.g*.7);
+  o1=vec4(inkRGB,r);
+}`, RU);
+
+class ResolvePass extends Pass {
+  constructor() { super(); this.needsSwap = false; this.fsq = new FullScreenQuad(resolveMat); }
+  render(renderer) {
+    const pe = camera.projectionMatrix.elements;
+    RU.uPr.value.set(pe[0], pe[5], 0, 0); RU.uPz.value.set(pe[10], pe[14], pe[11], pe[15]);
+    RU.uRes.value.set(gRT.width, gRT.height);
+    renderer.setRenderTarget(resolveRT); this.fsq.render(renderer);
+  }
+}
+// ───────────────────────────────────────────────────────────────────────────
+// 51 · Post pipeline, part 2 — physically-based bloom (13-tap downsample /
+//      tent upsample mip chain, no hard threshold), then the FINAL pass:
+//      wavefront refraction with RGB dispersion, zoom-velocity chromatic
+//      aberration, ACES filmic, a hard Wong Kar-wai / 2049 grade, vignette,
+//      and the composite of drawing over world. Optional step-printed smear.
+// ───────────────────────────────────────────────────────────────────────────
+class BloomPass extends Pass {
+  constructor(levels = 6) {
+    super(); this.needsSwap = false; this.levels = levels; this.mips = [];
+    for (let i = 0; i < levels; i++) this.mips.push(new THREE.WebGLRenderTarget(2, 2, { ...HDR, depthBuffer: false }));
+    this.down = fsMat(/* glsl */`
+      layout(location=0) out vec4 o; in vec2 vUv; uniform sampler2D t; uniform vec2 uTx; uniform float uPre;
+      vec3 S(float x,float y){return texture(t,vUv+vec2(x,y)*uTx).rgb;}
+      void main(){
+        vec3 e=S(0.,0.),a=S(-2.,2.),b=S(0.,2.),c=S(2.,2.),d=S(-2.,0.),f=S(2.,0.),g=S(-2.,-2.),h=S(0.,-2.),i=S(2.,-2.);
+        vec3 j=S(-1.,1.),k=S(1.,1.),l=S(-1.,-1.),m=S(1.,-1.);
+        vec3 col=e*.125+(a+c+g+i)*.03125+(b+d+f+h)*.0625+(j+k+l+m)*.125;
+        if(uPre>.5){col=min(col,vec3(48.));float br=max(col.r,max(col.g,col.b));col*=.02+.98*smoothstep(.3,2.6,br);}   // soft knee, kills fireflies
+        o=vec4(col,1.);
+      }`, { t: { value: null }, uTx: { value: new THREE.Vector2() }, uPre: { value: 0 } });
+    this.up = fsMat(/* glsl */`
+      layout(location=0) out vec4 o; in vec2 vUv; uniform sampler2D t; uniform vec2 uTx;
+      vec3 S(float x,float y){return texture(t,vUv+vec2(x,y)*uTx).rgb;}
+      void main(){
+        vec3 c=S(-1.,1.)+S(1.,1.)+S(-1.,-1.)+S(1.,-1.)+2.*(S(0.,1.)+S(0.,-1.)+S(1.,0.)+S(-1.,0.))+4.*S(0.,0.);
+        o=vec4(c/16.,1.);
+      }`, { t: { value: null }, uTx: { value: new THREE.Vector2() } },
+      { transparent: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, blendSrcAlpha: THREE.OneFactor, blendDstAlpha: THREE.OneFactor });
+    this.fq = new FullScreenQuad(this.down);
+  }
+  setSize(w, h) { this.mips.forEach((m, i) => m.setSize(Math.max(2, w >> (i + 1)), Math.max(2, h >> (i + 1)))); }
+  get texture() { return this.mips[0].texture; }
+  render(renderer) {
+    let src = resolveRT.textures[0], sw = resolveRT.width, sh = resolveRT.height;
+    this.fq.material = this.down;
+    for (let i = 0; i < this.levels; i++) {
+      const m = this.mips[i];
+      this.down.uniforms.t.value = src; this.down.uniforms.uTx.value.set(1 / sw, 1 / sh); this.down.uniforms.uPre.value = i === 0 ? 1 : 0;
+      renderer.setRenderTarget(m); this.fq.render(renderer);
+      src = m.texture; sw = m.width; sh = m.height;
+    }
+    this.fq.material = this.up;
+    for (let i = this.levels - 2; i >= 0; i--) {
+      const s = this.mips[i + 1];
+      this.up.uniforms.t.value = s.texture; this.up.uniforms.uTx.value.set(1 / s.width, 1 / s.height);
+      renderer.setRenderTarget(this.mips[i]); this.fq.render(renderer);
+    }
+  }
+}
+
+const FU = {
+  tH: { value: resolveRT.textures[0] }, tI: { value: resolveRT.textures[1] }, tB: { value: null },
+  uRes: { value: new THREE.Vector2(1, 1) }, uHeroS: { value: new THREE.Vector2(0.5, 0.4) },
+  uCut: { value: [new THREE.Vector4(0.5, 0.5, 0, 0), new THREE.Vector4(0.5, 0.5, 0, 0), new THREE.Vector4(0.5, 0.5, 0, 0)] },   // SEVER: point, angle, opening
+  uCutF: { value: [0, 0, 0] }, uInv: { value: 0 },
+  uCA: { value: 0 }, uTime: U.uTime, uBloom: { value: 0.36 }, uExpo: { value: 1.15 }, uVig: { value: 0.9 }, uLevels: { value: 6 },
+};
+const finalMat = fsMat(/* glsl */`
+layout(location=0) out vec4 o; in vec2 vUv;
+uniform sampler2D tH,tI,tB; uniform vec2 uRes,uHeroS; uniform float uCA,uTime,uBloom,uExpo,uVig,uLevels,uInv;
+uniform vec4 uCut[3]; uniform float uCutF[3];
+float sq(float x){return x*x;}
+vec3 spectrum(float t){return .5+.5*cos(6.28318*(t+vec3(0.,.33,.67)));}
+float h21(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
+// ACES filmic (RRT+ODT fit, S. Hill)
+vec3 aces(vec3 c){
+  c=mat3(.59719,.07600,.02840,.35458,.90834,.13383,.04823,.01566,.83777)*c;
+  c=(c*(c+.0245786)-.000090537)/(c*(.983729*c+.4329510)+.238081);
+  return clamp(mat3(1.60475,-.10208,-.00327,-.53108,1.10813,-.07276,-.07367,-.00605,1.07602)*c,0.,1.);
+}
+void main(){
+  vec2 uv=vUv;float asp=uRes.x/uRes.y;
+  // SEVER: each cut slides the two halves of the picture apart along itself and opens a wound between them
+  float gapM=0.,gapS=0.,cutE=0.,cutF=0.;vec3 cutC=vec3(0.);
+  for(int i=0;i<3;i++){
+    vec4 k=uCut[i];float fz=uCutF[i];
+    if(k.w<=.0005&&fz<=.0005)continue;
+    vec2 d=vec2(cos(k.z),sin(k.z)),n=vec2(-d.y,d.x),q=(uv-k.xy)*vec2(asp,1.);
+    float sd=dot(q,n),al=dot(q,d),sg=sd<0.?-1.:1.,a=abs(sd);
+    float gw=.017*k.w*(1.-.6*smoothstep(.2,1.25,abs(al)))*(1.+.22*sin(al*21.+k.z*9.));   // the wound narrows toward its ends
+    float in0=1.-smoothstep(gw-.0016,gw,a);
+    gapM=max(gapM,in0);gapS=max(gapS,in0*smoothstep(gw*.25,gw,a));
+    uv-=(n*sg*gw+d*sg*.05*k.w)/vec2(asp,1.);
+    float eg=exp(-sq((a-gw)/.0038))*min(k.w*4.,1.);
+    cutE+=eg+fz*exp(-sq(sd/.004));cutF+=fz*exp(-sq(sd/.0021));
+    cutC+=(eg*1.5+fz*exp(-sq(sd/.004)))*(.35+spectrum(al*1.6+sg*.17+uTime*.5+float(i)*.31))+fz*exp(-sq(sd/.0016))*2.;
+  }
+  vec2 c=uv-.5;
+  // the wavefront is a lens: bend the image radially from the protagonist, more for red than blue
+  float band=texture(tH,uv).a;
+  vec2 dh=uv-uHeroS;dh.x*=asp;dh/=length(dh)+1e-4;dh.x/=asp;
+  vec2 disp=dh*band*.016;
+  vec2 ca=c*(dot(c,c)*1.6+.12)*uCA;                                        // lens CA ∝ |dθ/dt|
+  vec3 hdr=vec3(texture(tH,uv-disp*1.8-ca).r,texture(tH,uv-disp).g,texture(tH,uv-disp*.25+ca).b);
+  vec3 bl=vec3(texture(tB,uv-ca*1.5).r,texture(tB,uv).g,texture(tB,uv+ca*1.5).b)/uLevels;
+  vec3 strk=vec3(0.);                                                      // anamorphic streak: bloom smeared along x, cold
+  for(int i=-6;i<=6;i++){float w=1.-abs(float(i))/7.;strk+=texture(tB,uv+vec2(float(i)*.016,0.)).rgb*w;}
+  strk/=7.*uLevels;
+  vec3 lit=(hdr+bl*uBloom*vec3(1.06,.98,.96)+strk*vec3(.3,.55,1.)*.34)*uExpo;   // faint warm halation
+  vec3 g=pow(aces(lit),vec3(1./2.2));
+  // grade: crushed blacks, hard S-curve, teal-green shadows, amber highlights, heavy saturation
+  g=mix(g,g*g*(3.-2.*g),.8);
+  float lum=dot(g,vec3(.2126,.7152,.0722));
+  g=mix(vec3(lum),g,1.34);
+  g+=vec3(-.016,.012,.018)*smoothstep(0.,.22,lum)*(1.-lum)*(1.-lum);
+  g*=mix(vec3(1.),vec3(1.06,1.,.9),smoothstep(.55,1.,lum));
+  g=max(g-.02,0.)*1.03;
+  g*=1.-uVig*pow(length(c)*1.42,2.6);
+  g=max(g+(h21(uv*uRes+fract(uTime)*91.)-.5)*.024,0.);
+  // drawing over world. On paper, light cannot add — it stains, like colour bleeding into the sheet;
+  // on ink it does add, so pen lines catch fire before they dissolve.
+  float r=texture(tI,uv).a;
+  vec3 ink=vec3(texture(tI,uv-disp*2.4).r,texture(tI,uv-disp*1.2).g,texture(tI,uv).b);
+  float gm=max(g.r,max(g.g,g.b));vec3 hue=g/max(gm,1e-3);
+  float paperness=clamp(dot(ink,vec3(.38)),0.,1.);
+  vec3 stained=ink*mix(vec3(1.),hue*.88+.12,clamp(gm*1.35,0.,.92))+g*.8*(1.-paperness);
+  vec3 col=mix(stained,g,r);
+  // beneath the neon world lies the paper; beneath the paper, the dark
+  vec3 pap=vec3(.925,.893,.826)*(1.-.05*h21(floor(vUv*uRes*.5))-.45*gapS);
+  vec3 und=mix(vec3(.012,.007,.03)+spectrum(vUv.x*1.5+vUv.y+uTime*.15)*.07*(1.-gapS),pap,r);
+  col=mix(col,und,gapM);
+  vec3 cn=cutC/max(max(cutC.r,max(cutC.g,cutC.b)),1e-3);
+  col=mix(col*mix(vec3(1.),cn*.9,clamp(cutE,0.,1.)*.85),col+cutC,r);           // on paper the edge stains, in the world it burns
+  col=mix(col,vec3(.07,.07,.09),clamp(cutF,0.,1.)*(1.-r));
+  col=mix(col,1.-col,uInv);
+  o=vec4(clamp(col,0.,1.),1.);
+}`, FU);
+
+// Step-printing: when time dilates, frames smear into each other (Chungking Express).
+const SM = { k: 0 };
+class FinalPass extends Pass {
+  constructor() {
+    super(); this.fq = new FullScreenQuad(finalMat); this.valid = false; this.i = 0;
+    const LDR = { type: THREE.UnsignedByteType, format: THREE.RGBAFormat, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: false };
+    this.cur = new THREE.WebGLRenderTarget(2, 2, LDR); this.hist = [new THREE.WebGLRenderTarget(2, 2, LDR), new THREE.WebGLRenderTarget(2, 2, LDR)];
+    this.mix = fsMat(/* glsl */`layout(location=0) out vec4 o; in vec2 vUv; uniform sampler2D a,b; uniform float k;
+      void main(){vec3 x=texture(a,vUv).rgb,y=texture(b,vUv).rgb;o=vec4(mix(x,y,k),1.);}`, { a: { value: null }, b: { value: null }, k: { value: 0 } });
+  }
+  setSize(w, h) { this.cur.setSize(w, h); this.hist.forEach(t => t.setSize(w, h)); this.valid = false; }
+  blit(renderer, a, b, k, target) {
+    this.fq.material = this.mix; this.mix.uniforms.a.value = a; this.mix.uniforms.b.value = b; this.mix.uniforms.k.value = k;
+    renderer.setRenderTarget(target); this.fq.render(renderer);
+  }
+  render(renderer) {
+    FU.tB.value = bloomPass.texture; FU.uRes.value.set(resolveRT.width, resolveRT.height);
+    this.fq.material = finalMat;
+    if (SM.k < 0.01) { renderer.setRenderTarget(null); this.fq.render(renderer); this.valid = false; return; }
+    renderer.setRenderTarget(this.cur); this.fq.render(renderer);
+    const h0 = this.hist[this.i], h1 = this.hist[1 - this.i];
+    this.blit(renderer, this.cur.texture, this.valid ? h0.texture : this.cur.texture, this.valid ? SM.k : 0, h1);
+    this.blit(renderer, h1.texture, h1.texture, 0, null);
+    this.i = 1 - this.i; this.valid = true;
+  }
+}
+
+const bloomPass = new BloomPass(6);
+const finalPass = new FinalPass();
+const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(2, 2));
+composer.addPass(new GBufferPass());
+composer.addPass(new ResolvePass());
+composer.addPass(bloomPass);
+composer.addPass(finalPass);
+
+function resize() {
+  const w = Math.max(1, canvas.clientWidth || innerWidth), h = Math.max(1, canvas.clientHeight || innerHeight);
+  const pr = pixelRatioFor(w, h);
+  renderer.setPixelRatio(pr); renderer.setSize(w, h, false);
+  const bw = Math.max(2, Math.floor(w * pr)), bh = Math.max(2, Math.floor(h * pr));
+  gRT.setSize(bw, bh); resolveRT.setSize(bw, bh); mirrorRT.setSize(bw >> 1, bh >> 1);
+  bloomPass.setSize(bw, bh); finalPass.setSize(bw, bh);
+  RU.uLine.value = clamp(bh / 1000, 1.0, 2.2);
+  camera.aspect = w / h;
+}
+addEventListener('resize', resize); resize();
+// ───────────────────────────────────────────────────────────────────────────
+// 60 · Procedural audio (Web Audio API, nothing sampled)
+//
+//   pencil ─ BP ─┐                         ┌─ dry ───────────────┐
+//   rain L/R ─ HP ─ LP(380→9k) ────────────┤                     │
+//   umbrella patter ─ BP ──────────────────┤                     ├─ master ─ comp ─ out
+//   5×3 detuned saws ─ LP(Q5, 60→2.6k) ─ pad ─┬───────────────────┤
+//   sub drone (bullet-time) ────────────────│───────────────────┤
+//   whoosh L/R ─ BP(∝ |dθ/dt|) ─────────────│───────────────────┤
+//   thunder / release boom ─────────────────┴─ convolver (generated IR) ┘
+// ───────────────────────────────────────────────────────────────────────────
+const AUDIO = (() => {
+  let ctx = null, N = null, muted = false, strokeAt = 0, chordAt = 0, chordI = 0, force = false;
+  const CHORDS = [[73.42, 110, 174.61, 261.63, 329.63], [58.27, 87.31, 146.83, 220, 261.63], [49, 73.42, 116.54, 174.61, 220], [55, 82.41, 146.83, 196, 246.94]];
+  const tgt = (param, v, tc = 0.08) => param.setTargetAtTime(v, ctx.currentTime, tc);
+  function noise(sec, pink) {
+    const n = Math.floor(ctx.sampleRate * sec), b = ctx.createBuffer(2, n, ctx.sampleRate);
+    for (let c = 0; c < 2; c++) {
+      const d = b.getChannelData(c); let b0 = 0, b1 = 0, b2 = 0;
+      for (let i = 0; i < n; i++) {
+        const w = Math.random() * 2 - 1;
+        if (pink) { b0 = 0.99765 * b0 + w * 0.099046; b1 = 0.963 * b1 + w * 0.2965164; b2 = 0.57 * b2 + w * 1.0526913; d[i] = (b0 + b1 + b2 + w * 0.1848) * 0.11; }
+        else d[i] = w;
+      }
+    }
+    return b;
+  }
+  function loop(buf, rate = 1) { const s = ctx.createBufferSource(); s.buffer = buf; s.loop = true; s.playbackRate.value = rate; s.start(0, Math.random() * buf.duration); return s; }
+  const gain = v => { const g = ctx.createGain(); g.gain.value = v; return g; };
+  const biq = (type, f, q = 0.7) => { const b = ctx.createBiquadFilter(); b.type = type; b.frequency.value = f; b.Q.value = q; return b; };
+  const pan = v => { const p = ctx.createStereoPanner(); p.pan.value = v; return p; };
+  const chain = (...n) => { for (let i = 0; i < n.length - 1; i++) n[i].connect(n[i + 1]); return n[n.length - 1]; };
+
+  function build() {
+    const master = gain(0), comp = ctx.createDynamicsCompressor();
+    comp.threshold.value = -16; comp.ratio.value = 3.5; comp.attack.value = 0.01; comp.release.value = 0.3;
+    chain(master, comp, ctx.destination);
+    // algorithmic reverb: exponentially decaying noise with a few early reflections, darker with time
+    const ir = ctx.createBuffer(2, Math.floor(ctx.sampleRate * 4.2), ctx.sampleRate);
+    for (let c = 0; c < 2; c++) {
+      const d = ir.getChannelData(c); let lp = 0;
+      for (let i = 0; i < d.length; i++) { const t = i / d.length, w = (Math.random() * 2 - 1) * Math.pow(1 - t, 3.2); const k = 0.25 + 0.7 * t; lp = lp * k + w * (1 - k); d[i] = lp * 2.2; }
+      for (const ms of [11, 23, 37, 59, 83]) d[Math.floor(ctx.sampleRate * (ms + c * 3) / 1000)] += 0.5 * Math.random();
+    }
+    const verb = ctx.createConvolver(); verb.buffer = ir; const wet = gain(0.55); chain(verb, wet, master);
+    const pinkB = noise(6, true), whiteB = noise(3, false);
+    // rain bed, decorrelated left / right
+    const rainLP = [], rainSrc = [], rainG = gain(0.05);
+    for (const s of [-1, 1]) { const src = loop(pinkB), lp = biq('lowpass', 380, 0.5); chain(src, biq('highpass', 160), lp, pan(s * 0.65), rainG); rainLP.push(lp); rainSrc.push(src); }
+    rainG.connect(master);
+    // patter on vinyl: a pre-rendered buffer of thousands of tiny decaying clicks
+    const pb = ctx.createBuffer(2, ctx.sampleRate * 4, ctx.sampleRate);
+    for (let c = 0; c < 2; c++) { const d = pb.getChannelData(c); for (let k = 0; k < 520; k++) { const at = Math.floor(Math.random() * (d.length - 2000)), a = Math.pow(Math.random(), 2.2), len = 200 + Math.random() * 900; for (let i = 0; i < len; i++) d[at + i] += (Math.random() * 2 - 1) * a * Math.exp(-i / (len * 0.22)); } }
+    const patSrc = loop(pb), patG = gain(0); chain(patSrc, biq('bandpass', 2600, 0.7), patG, master); patG.connect(verb);
+    // pencil on paper
+    const penBP = biq('bandpass', 3400, 1.4), penG = gain(0), penPan = pan(0);
+    chain(loop(whiteB), biq('highpass', 1400), penBP, penG, penPan, master);
+    // pad
+    const padLP = biq('lowpass', 60, 5), padG = gain(0), oscs = [];
+    for (let v = 0; v < 5; v++) for (const [det, oct, g] of [[-9, 1, 0.5], [8, 1, 0.5], [0, 0.5, 0.3]]) {
+      const o = ctx.createOscillator(); o.type = 'sawtooth'; o.frequency.value = CHORDS[0][v] * oct; o.detune.value = det + (Math.random() - 0.5) * 4;
+      chain(o, gain(g * (v < 2 ? 0.2 : 0.13)), padLP); o.start(); oscs.push({ o, v, oct, det: o.detune.value });
+    }
+    chain(padLP, padG, master); padG.connect(verb);
+    const lfo = ctx.createOscillator(); lfo.frequency.value = 0.07; const lfoG = gain(260); chain(lfo, lfoG, padLP.detune); lfo.start();
+    // sub-harmonic drone for bullet-time
+    const subG = gain(0);
+    for (const f of [36.71, 55.1]) { const o = ctx.createOscillator(); o.type = 'sine'; o.frequency.value = f; chain(o, gain(f < 40 ? 0.9 : 0.35), subG); o.start(); }
+    subG.connect(master);
+    // whoosh
+    const whBP = [], whG = [];
+    for (const s of [-1, 1]) { const bp = biq('bandpass', 300, 1.6), g = gain(0); chain(loop(whiteB, 0.8 + 0.1 * s), bp, g, pan(s * 0.75), master); g.connect(verb); whBP.push(bp); whG.push(g); }
+    N = { master, verb, rainLP, rainSrc, rainG, patSrc, patG, penBP, penG, penPan, padLP, padG, oscs, subG, whBP, whG, pinkB, whiteB };
+    tgt(master.gain, 0.9, 0.6);
+  }
+  function burst(buf, { f0, f1, dur, peak, type = 'lowpass', send = 0.8, delay = 0 }) {
+    const t = ctx.currentTime + delay, s = ctx.createBufferSource(); s.buffer = buf;
+    const f = biq(type, f0, 0.8), g = gain(0);
+    f.frequency.setValueAtTime(f0, t); f.frequency.exponentialRampToValueAtTime(f1, t + dur * 0.7);
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(peak, t + 0.04); g.gain.exponentialRampToValueAtTime(0.0008, t + dur);
+    chain(s, f, g, N.master); const sg = gain(send); g.connect(sg); sg.connect(N.verb);
+    s.start(t, Math.random() * 2); s.stop(t + dur + 0.1);
+  }
+  function tone({ f0, f1, dur, peak, type = 'sine', delay = 0, send = 0.4 }) {       // a gliding oscillator blip
+    const t = ctx.currentTime + delay, o = ctx.createOscillator(), g = gain(0);
+    o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + dur);
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(peak, t + Math.min(0.02, dur * 0.2)); g.gain.exponentialRampToValueAtTime(0.0008, t + dur);
+    chain(o, g, N.master); const sg = gain(send); g.connect(sg); sg.connect(N.verb); o.start(t); o.stop(t + dur + 0.05);
+  }
+  return {
+    get running() { return force || (!!ctx && ctx.state === 'running' && !muted); },
+    wake() {                                              // call from a user gesture
+      if (SILENT) return;
+      if (navigator.userActivation && !navigator.userActivation.hasBeenActive) return;   // browsers only start audio after a real gesture
+      try {
+        if (!ctx) { ctx = new (window.AudioContext || window.webkitAudioContext)(); build(); }
+        if (ctx.state !== 'running') ctx.resume().catch(() => {});
+      } catch (e) { ctx = null; }
+    },
+    toggle() {
+      if (SILENT) return false;
+      if (!ctx) { this.wake(); muted = false; return true; }
+      if (ctx.state !== 'running') { ctx.resume().catch(() => {}); muted = false; }
+      else muted = !muted;
+      if (N) tgt(N.master.gain, muted ? 0 : 0.9, 0.12);
+      return !muted;
+    },
+    // p: phase, vel: |dθ/dt| (rad/s), hold: bullet-time 0..1
+    update(p, vel, hold, dt) {
+      if (!ctx || !N || (ctx.state !== 'running' && !force)) return;
+      const open = sstep(0.06, 1, p), now = ctx.currentTime;
+      tgt(N.rainG.gain, lerp(0.05, 0.5, open) * (1 - 0.55 * hold));
+      for (const lp of N.rainLP) tgt(lp.frequency, 380 * Math.pow(9000 / 380, open) * (1 - 0.8 * hold));
+      for (const s of N.rainSrc) tgt(s.playbackRate, 1 - 0.68 * hold, 0.25);
+      tgt(N.patSrc.playbackRate, 1 - 0.75 * hold, 0.25);
+      tgt(N.patG.gain, 0.5 * open * open * (1 - 0.7 * hold));
+      tgt(N.padLP.frequency, 60 * Math.pow(2600 / 60, open) * (1 - 0.72 * hold));
+      tgt(N.padG.gain, 0.42 * sstep(0.04, 0.5, p));
+      tgt(N.subG.gain, 0.5 * hold, 0.15);
+      for (const k of N.oscs) tgt(k.o.detune, k.det - 1200 * hold, 0.35);           // the pad sinks an octave as time dilates
+      const w = clamp(vel * 1.1, 0, 1);
+      N.whBP.forEach((bp, i) => { tgt(bp.frequency, (240 + 3400 * w) * (i ? 1.5 : 1), 0.05); tgt(N.whG[i].gain, 0.3 * w * w, 0.06); });
+      if (now > chordAt) {                                // slow Vangelis-ish progression with glides
+        chordAt = now + 15; chordI = (chordI + 1) % CHORDS.length;
+        for (const k of N.oscs) k.o.frequency.setTargetAtTime(CHORDS[chordI][k.v] * k.oct, now, 0.9);
+      }
+      if (now > strokeAt) {                               // pencil: irregular strokes, each with its own pitch glide
+        const a = (1 - sstep(0, 0.22, p)) * 0.05, dur = 0.07 + Math.random() * 0.4;
+        strokeAt = now + dur + (Math.random() < 0.25 ? 0.5 + Math.random() * 1.2 : Math.random() * 0.14);
+        if (a > 0.001) {
+          const f0 = 2400 + Math.random() * 2600;
+          N.penBP.frequency.setValueAtTime(f0, now); N.penBP.frequency.linearRampToValueAtTime(f0 * (0.7 + Math.random() * 0.7), now + dur);
+          N.penG.gain.cancelScheduledValues(now); N.penG.gain.setValueAtTime(0.0001, now);
+          N.penG.gain.linearRampToValueAtTime(a * (0.4 + Math.random() * 0.6), now + 0.02); N.penG.gain.linearRampToValueAtTime(0.0001, now + dur);
+          N.penPan.pan.setValueAtTime(Math.random() * 0.8 - 0.4, now);
+        } else N.penG.gain.setTargetAtTime(0, now, 0.05);
+      }
+    },
+    // Builds the whole graph on a throw-away, disconnected context and runs every code path. Makes no sound.
+    selftest() {
+      const keep = [ctx, N]; let out;
+      try {
+        ctx = new (window.AudioContext || window.webkitAudioContext)(); ctx.suspend(); build(); N.master.disconnect(); force = true;
+        strokeAt = chordAt = 0; this.update(0.0, 0, 0, 1 / 60); strokeAt = 0; this.update(0.7, 0.5, 0.6, 1 / 60); this.thunder(1); this.boom();
+        for (const k of ['step', 'sever', 'upfall', 'downfall', 'flat', 'zeroIn', 'zeroOut', 'crash']) this.fx(k);
+        out = 'ok';
+      } catch (e) { out = 'ERR ' + e.message; }
+      force = false; try { ctx.close(); } catch (e) {} [ctx, N] = keep; strokeAt = chordAt = 0; return out;
+    },
+    // The moves. step: a zip through folded space · sever: steel on glass · upfall: everything lifts ·
+    // flat: a page slapped shut · zeroIn: the world drains away · zeroOut: it comes back all at once
+    fx(kind, amt = 1) {
+      if (!this.running) return;
+      const W = N.whiteB, K = N.pinkB;
+      if (kind === 'crash') {                               // a sliced building top meets the street
+        burst(K, { f0: 2400, f1: 60, dur: 2.4, peak: 0.9 * amt, send: 0.9 }); tone({ f0: 72, f1: 26, dur: 1.5, peak: 0.8 * amt });
+        burst(W, { f0: 7000, f1: 900, dur: 0.7, peak: 0.22 * amt, type: 'bandpass', send: 0.6 }); return;
+      }
+      if (kind === 'step') { burst(W, { f0: 600, f1: 9000, dur: 0.22, peak: 0.3, type: 'bandpass', send: 0.6 }); tone({ f0: 95, f1: 44, dur: 0.26, peak: 0.5 }); }
+      else if (kind === 'sever') {
+        burst(W, { f0: 11000, f1: 1800, dur: 0.5, peak: 0.4, type: 'highpass', send: 1 });
+        tone({ f0: 2640, f1: 1760, dur: 0.7, peak: 0.11, type: 'triangle', send: 1 }); tone({ f0: 3960, f1: 2630, dur: 0.5, peak: 0.05, send: 1 });
+        tone({ f0: 140, f1: 38, dur: 0.5, peak: 0.6, delay: 0.05 });
+      } else if (kind === 'upfall') {
+        tone({ f0: 48, f1: 190, dur: 1.5, peak: 0.45, send: 0.7 }); tone({ f0: 196, f1: 784, dur: 1.4, peak: 0.07, type: 'triangle', send: 1 });
+        burst(K, { f0: 200, f1: 4200, dur: 1.5, peak: 0.5, send: 1 });
+      } else if (kind === 'downfall') tone({ f0: 190, f1: 42, dur: 0.9, peak: 0.45 });
+      else if (kind === 'flat') {
+        burst(W, { f0: 5200, f1: 240, dur: 0.7, peak: 0.4, type: 'bandpass', send: 0.5 }); tone({ f0: 330, f1: 55, dur: 0.6, peak: 0.4 });
+        tone({ f0: 1320, f1: 1300, dur: 0.9, peak: 0.05, type: 'triangle', send: 1, delay: 0.1 });
+      } else if (kind === 'zeroIn') { tone({ f0: 880, f1: 30, dur: 0.95, peak: 0.3, type: 'sawtooth', send: 0.8 }); burst(K, { f0: 6000, f1: 80, dur: 0.95, peak: 0.6 }); }
+      else if (kind === 'zeroOut') { this.boom(); tone({ f0: 55, f1: 24, dur: 2.6, peak: 0.9 }); burst(K, { f0: 120, f1: 9000, dur: 2.2, peak: 0.8, send: 1 }); this.thunder(1); }
+    },
+    thunder(amount) { if (this.running) burst(N.pinkB, { f0: 900, f1: 70, dur: 4.5 + Math.random() * 2, peak: 1.6 * amount, delay: 0.12 + Math.random() * 0.25 }); },
+    boom() {
+      if (!this.running) return;
+      const t = ctx.currentTime, o = ctx.createOscillator(), g = gain(0);
+      o.frequency.setValueAtTime(120, t); o.frequency.exponentialRampToValueAtTime(27, t + 0.9);
+      g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.85, t + 0.012); g.gain.exponentialRampToValueAtTime(0.0008, t + 1.5);
+      chain(o, g, N.master); o.start(t); o.stop(t + 1.6);
+      burst(N.whiteB, { f0: 9000, f1: 300, dur: 1.2, peak: 0.28, send: 1 });
+    },
+  };
+})();
+// ───────────────────────────────────────────────────────────────────────────
+// 65 · Walking, and five moves that each repeal one law of the picture
+//
+//   01 距离 FOLD STEP  — distance is void: he folds into a line and unfolds elsewhere
+//   02 空间 SEVER      — the picture plane itself is cut; the halves slide apart
+//   03 重力 UPFALL     — gravity reverses: the rain rises and he leaves the ground
+//   04 维度 FLATLAND   — a sphere where 3D becomes a drawing and a drawing becomes 3D
+//   00 归零 ZERO       — every surface falls back to paper, then the world detonates out of him
+//   (hold the pointer: STASIS — time stops for everything but him)
+//   SEVER also cuts the buildings it crosses (33-destroy); ZERO puts them back.
+// ───────────────────────────────────────────────────────────────────────────
+const KEYS = new Set(), PAD = { x: 0, y: 0, id: null };
+const MOVES = {
+  step:   { cd: 0.5,  han: '折步',   en: 'Rule 01 · Distance',  nm: 'Fold Step' },
+  sever:  { cd: 0.28, han: '次元斩', en: 'Rule 02 · Space',     nm: 'Sever' },
+  upfall: { cd: 1.1,  han: '逆雨',   en: 'Rule 03 · Gravity',   nm: 'Upfall' },
+  flat:   { cd: 0.9,  han: '降维',   en: 'Rule 04 · Dimension', nm: 'Flatland' },
+  zero:   { cd: 7.5,  han: '归零',   en: 'Rule 00 · Every law', nm: 'Zero' },
+};
+const MS = {
+  cd: { step: 0, sever: 0, upfall: 0, flat: 0, zero: 0 },
+  step: null,
+  cuts: [0, 1, 2].map(() => ({ t: 9, x: 0.5, y: 0.5, ang: 0, open: new Spring(0, 26), live: false })), cutN: 0,
+  grav: new Spring(0, 2.4), gravT: 0,
+  fold: new THREE.Vector3(0, -99, 0), foldR: new Spring(0, 6), foldT: 0,
+  zeroT: -1, zmode: 0, zr0: 0, fired: false, zoom: new Spring(0, 5.5), cap: -1, gate: 0, inv: 0, tscale: 1, audP: 1,
+  over: 0, ca: 0, glitch: 0, pose: [], poseT: 0,
+};
+const foldMesh = new THREE.Mesh(new THREE.SphereGeometry(1, 48, 24), foldMat);
+foldMesh.frustumCulled = false; foldMesh.renderOrder = 6; foldMesh.visible = false; scene.add(foldMesh);
+
+// ── where he may walk: the avenue strip and the alley slot, plus a few posts to bump into ──
+// the avenue, the north alley, the market street and the plaza (minus its monument)
+const walkable = (x, z) => (Math.abs(z) <= 7.3 && Math.abs(x) <= 98) || (Math.abs(x) <= 2.7 && z < -7.3 && z >= -100)
+  || (Math.abs(x) <= 3.5 && z > 7.3 && z <= 59.4) || (Math.abs(x) <= 24.6 && z > 59 && z <= 102.6 && Math.hypot(x, z - 81) > 3.4);
+const POSTS = poles.map(p => [p.x, p.z, 0.4]).concat([[4.7, -6.45, 0.35], [3.25, -6.4, 0.3]], lamps.map(l => [l[0], l[1], 0.35]));
+function walkTick(dt, camYaw) {
+  const K = k => KEYS.has(k);
+  let ix = (K('d') || K('arrowright') ? 1 : 0) - (K('a') || K('arrowleft') ? 1 : 0) + PAD.x;
+  let iz = (K('s') || K('arrowdown') ? 1 : 0) - (K('w') || K('arrowup') ? 1 : 0) + PAD.y;
+  const m = Math.hypot(ix, iz); if (m > 1) { ix /= m; iz /= m; }
+  HS.ix = ix; HS.iz = iz;                                  // the chase camera steers with forward-and-sideways input
+  const rooted = MS.step || MS.zmode === 1 || MS.zmode === 2;
+  const cy = Math.cos(camYaw), sy = Math.sin(camYaw), sp = rooted ? 0 : lerp(3.0, 4.6, HS.lev);   // input is screen-relative
+  const k = 1 - Math.exp(-(m > 0.01 ? 9 : 7.5) * dt);
+  HS.vx += ((ix * cy + iz * sy) * sp - HS.vx) * k; HS.vz += ((-ix * sy + iz * cy) * sp - HS.vz) * k;
+  let nx = HS.x + HS.vx * dt, nz = HS.z + HS.vz * dt;
+  if (!walkable(nx, nz)) {                                 // slide along walls
+    if (walkable(nx, HS.z)) { nz = HS.z; HS.vz = 0; } else if (walkable(HS.x, nz)) { nx = HS.x; HS.vx = 0; } else { nx = HS.x; nz = HS.z; HS.vx = HS.vz = 0; }
+  }
+  if (HS.lev < 0.5) for (const [px, pz, pr] of POSTS) { const dx = nx - px, dz = nz - pz, d = Math.hypot(dx, dz); if (d < pr && d > 1e-4) { nx = px + dx / d * pr; nz = pz + dz / d * pr; } }
+  HS.x = nx; HS.z = nz; HS.speed = Math.hypot(HS.vx, HS.vz);
+  if (HS.speed > 0.25) { const d = Math.atan2(-HS.vx, -HS.vz) - HS.yaw; HS.yaw += Math.atan2(Math.sin(d), Math.cos(d)) * (1 - Math.exp(-11 * dt)); }
+  HS.gait += ((HS.speed > 0.3 ? 1 : 0) - HS.gait) * (1 - Math.exp(-8 * dt));
+}
+
+// ── body language: a queue of [seconds, umbrella pitch, umbrella roll, body twist, lift] ──
+function pose(...seq) { MS.pose = seq; MS.poseT = 0; }
+function poseTick(dt) {
+  let g = [0, 0, 0, 0, 0];
+  if (MS.pose.length) {
+    MS.poseT += dt;
+    while (MS.pose.length && MS.poseT > MS.pose[0][0]) { MS.poseT -= MS.pose[0][0]; MS.pose.shift(); }
+    if (MS.pose.length) g = MS.pose[0];
+  }
+  HS.rx.t = g[1]; HS.rz.t = g[2]; HS.tw.t = g[3]; HS.up.t = g[4];
+  HS.rx.step(dt); HS.rz.step(dt); HS.tw.step(dt); HS.up.step(dt);
+}
+
+// ── the title card ──
+const callEl = document.getElementById('call'), barBtns = {};
+function callout(M) {
+  callEl.querySelector('.k').textContent = M.han; callEl.querySelector('.e').textContent = M.en + ' // ' + M.nm;
+  callEl.classList.remove('go'); void callEl.offsetWidth; callEl.classList.add('go');
+}
+
+// 01 · FOLD STEP
+function castStep() {
+  let dx = HS.vx, dz = HS.vz, m = Math.hypot(dx, dz);
+  if (m < 0.4) { dx = -Math.sin(HS.yaw); dz = -Math.cos(HS.yaw); m = 1; }
+  dx /= m; dz /= m;
+  let tx = HS.x, tz = HS.z;
+  for (let s = 0.5; s <= 7.5; s += 0.5) { const qx = HS.x + dx * s, qz = HS.z + dz * s; if (!walkable(qx, qz)) break; tx = qx; tz = qz; }
+  MS.step = { t: 0, x0: HS.x, z0: HS.z, x1: tx, z1: tz, dx, dz, done: false };
+  HS.yaw = Math.atan2(-dx, -dz); AUDIO.fx('step');
+}
+function stepTick(dt) {
+  const s = MS.step; if (!s) return;
+  s.t += dt;
+  if (!s.done) {
+    HS.sq = lerp(1, 0.05, clamp(s.t / 0.07, 0, 1));         // folded edge-on to the camera: a single ink line
+    if (s.t >= 0.07) {
+      s.done = true;
+      [0, 0.22, 0.45, 0.68, 0.9].forEach((f, i) => ghostSpawn(i, lerp(s.x0, s.x1, f), HS.levY, lerp(s.z0, s.z1, f), 0.55 + f * 0.5, 1.15 - f * 0.45));
+      HS.x = s.x1; HS.z = s.z1; HS.vx = s.dx * 2; HS.vz = s.dz * 2;
+      S.kick.v += 2.6; MS.ca = Math.max(MS.ca, 0.85);
+    }
+  } else { HS.sq = lerp(0.05, 1, sstep(0, 0.16, s.t - 0.07)); if (s.t > 0.24) { HS.sq = 1; MS.step = null; } }
+}
+
+// 02 · SEVER
+function castSever() {
+  const k = MS.cutN++, c = MS.cuts[k % 3], sgn = k % 2 ? 1 : -1, h = FU.uHeroS.value;
+  c.t = 0; c.live = true; c.open.snap(0);
+  c.ang = [-0.42, 0.5, -0.12, 0.8, -0.72, 0.24][k % 6] + (Math.random() - 0.5) * 0.16;
+  c.x = h.x + (Math.random() - 0.5) * 0.08; c.y = Math.min(h.y + 0.25 + Math.random() * 0.1, 0.9);   // the wound opens over his head, never through him
+  MS.hits = severWorld(c.x, c.y, c.ang, sgn);                   // the same line, as a plane through the city: buildings on it are cut
+  pose([0.06, 0.9, -0.9 * sgn, 0.55 * sgn, 0.1], [0.2, -1.75, 0.9 * sgn, -0.7 * sgn, 0]);   // wind up, then the stroke
+  S.kick.v += 3.4; FX.shockT = 0; FX.shockK = 0.5; MS.glitch = 1; MS.ca = Math.max(MS.ca, 0.7);
+  AUDIO.fx('sever');
+}
+function severTick(dt) {
+  MS.cuts.forEach((c, i) => {
+    const u = FU.uCut.value[i];
+    if (!c.live) { u.w = 0; FU.uCutF.value[i] = 0; return; }
+    c.t += dt;
+    const closing = c.t > 0.95;
+    c.open.w = closing ? 4.6 : 26; c.open.t = c.t > 0.05 && !closing ? 1 : 0;      // snaps open, heals slowly
+    const o = Math.max(0, c.open.step(dt));
+    u.set(c.x, c.y, c.ang, o); FU.uCutF.value[i] = 1.6 * Math.exp(-c.t * 13);
+    if (closing && o < 0.002) c.live = false;
+  });
+}
+
+// 03 · UPFALL (press again to let gravity back)
+function castUpfall() {
+  if (MS.gravT > 0) { MS.gravT = 0; AUDIO.fx('downfall'); return { han: '落雨', en: 'Rule 03 · Gravity', nm: 'Restored' }; }
+  MS.gravT = 10; pose([0.6, 0.25, 0, 0, 0.26]);
+  FX.shockT = 0; FX.shockK = 0.4; S.kick.v -= 2.2; AUDIO.fx('upfall');
+}
+
+// 04 · FLATLAND
+function castFlat() {
+  const fx = -Math.sin(HS.yaw), fz = -Math.cos(HS.yaw);
+  MS.fold.set(HS.x + fx * 3.2, 1.1 + HS.levY, HS.z + fz * 3.2); MS.foldT = 9; MS.foldR.snap(0); MS.foldR.v = 72;   // overshoots, then settles
+  pose([0.3, -1.25, 0, 0, 0.05]); S.kick.v += 1.6; MS.ca = Math.max(MS.ca, 0.4); AUDIO.fx('flat');
+}
+
+// 00 · ZERO
+function castZero() {
+  MS.zeroT = 0; MS.zr0 = Math.min(U.uWaveR.value, 170); MS.fired = false; MS.reset = false; MS.gravT = 0; MS.foldT = 0;
+  pose([1.3, 0.35, 0.07, 0, 0.3], [0.22, -1.2, 0, 0, 0]); AUDIO.fx('zeroIn');
+}
+function zeroTick(dt) {
+  if (MS.zeroT < 0) { MS.zmode = 0; MS.cap = -1; MS.gate = 0; MS.tscale = 1; MS.audP = 1; MS.inv = 0; MS.zoom.t = 0; return; }
+  const t = MS.zeroT += dt;
+  if (t < 0.95) {                                          // A · every surface falls back into the page, from the horizon inward
+    MS.zmode = 1; MS.cap = Math.max(0, (MS.zr0 + 1) * Math.exp(-7 * t) - 1);
+    MS.gate = 1; MS.tscale = 1 - 0.97 * sstep(0, 0.5, t); MS.audP = 1 - sstep(0, 0.8, t); MS.zoom.t = 1;
+  } else if (t < 1.4) {                                    // B · zero: one frozen sheet, flipped twice to its negative
+    MS.zmode = 2; MS.cap = 0; MS.gate = 0; MS.tscale = 0; MS.audP = 0; MS.zoom.t = 1;
+    if (!MS.reset) { MS.reset = true; restoreAll(); }      // zero means zero: every building stands again
+    MS.inv = (t > 1.12 && t < 1.22) || (t > 1.3 && t < 1.34) ? 1 : 0;
+  } else {                                                 // C · detonation: the world comes back all at once, out of him
+    if (!MS.fired) {
+      MS.fired = true; MS.inv = 0; IN.pt = 1; IN.pv = 0;
+      FX.shockT = 0; FX.shockK = 1.6; FX.flashT = 0; S.kick.v += 9; MS.over = 1; MS.ca = 1; MS.glitch = 1; AUDIO.fx('zeroOut');
+    }
+    const u = t - 1.4;
+    MS.zmode = 3; MS.cap = 0.6 * (Math.exp(4.6 * u) - 1); MS.gate = 1 - sstep(1.2, 1.7, u);
+    MS.tscale = 1 + 2.5 * Math.exp(-3 * u); MS.audP = sstep(0, 0.5, u); MS.zoom.t = 0;
+    if (u > 1.75) MS.zeroT = -1;
+  }
+}
+
+const CAST = { step: castStep, sever: castSever, upfall: castUpfall, flat: castFlat, zero: castZero };
+function cast(name) {
+  const M = MOVES[name];
+  if (!M || MS.cd[name] > 0 || (MS.zeroT >= 0 && MS.zeroT < 1.5)) return false;      // nothing interrupts Zero
+  MS.cd[name] = M.cd;
+  callout(CAST[name]() || M);
+  return true;
+}
+
+function movesTick(dt, camYaw) {
+  for (const k in MS.cd) if (MS.cd[k] > 0) MS.cd[k] = Math.max(0, MS.cd[k] - dt);
+  zeroTick(dt);
+  // gravity
+  if (MS.gravT > 0) MS.gravT -= dt;
+  MS.grav.t = MS.gravT > 0 ? 1 : 0;
+  const g = clamp(MS.grav.step(dt), 0, 1);
+  HS.lev = g; HS.levY = g * (1.25 + 0.1 * Math.sin(wall * 1.15));
+  U.uRainV.value = lerp(1, -1.35, g);
+  // flatland
+  if (MS.foldT > 0) MS.foldT -= dt;
+  MS.foldR.t = MS.foldT > 0 ? 6.2 : 0;
+  const fr = Math.max(0, MS.foldR.step(dt));
+  U.uFold.value.set(MS.fold.x, MS.fold.y, MS.fold.z, fr); foldMesh.visible = fr > 0.03;
+  severTick(dt); stepTick(dt); walkTick(dt, camYaw); poseTick(dt); ghostsUpdate(dt);
+  MS.over *= Math.exp(-2.2 * dt); MS.ca *= Math.exp(-5 * dt); MS.glitch *= Math.exp(-6 * dt);
+  for (const k in barBtns) {                               // cooldown wipes and "still active" states on the skill bar
+    const b = barBtns[k], v = Math.round(clamp(MS.cd[k] / MOVES[k].cd, 0, 1) * 20);
+    if (b._v !== v) { b._v = v; b.style.setProperty('--cd', v / 20); }
+    const on = (k === 'upfall' && MS.gravT > 0) || (k === 'flat' && MS.foldT > 0) || (k === 'zero' && MS.zeroT >= 0);
+    if (b._on !== on) { b._on = on; b.classList.toggle('on', on); }
+  }
+}
+
+// ── controls: skill buttons and the touch stick (keys are wired in 70-main) ──
+document.querySelectorAll('#bar button[data-m]').forEach(b => {
+  barBtns[b.dataset.m] = b;
+  b.addEventListener('pointerdown', e => { e.stopPropagation(); e.preventDefault(); wake(); cast(b.dataset.m); });
+});
+{
+  const stick = document.getElementById('stick'), knob = stick.firstElementChild;
+  const move = e => {
+    const r = stick.getBoundingClientRect(), R = r.width / 2;
+    let x = (e.clientX - r.left - R) / (R * 0.7), y = (e.clientY - r.top - R) / (R * 0.7);
+    const m = Math.hypot(x, y); if (m > 1) { x /= m; y /= m; }
+    PAD.x = x; PAD.y = y; knob.style.transform = `translate(${(x * R * 0.55).toFixed(1)}px,${(y * R * 0.55).toFixed(1)}px)`;
+  };
+  const end = e => { if (PAD.id !== e.pointerId) return; PAD.id = null; PAD.x = PAD.y = 0; knob.style.transform = ''; };
+  stick.addEventListener('pointerdown', e => {
+    e.stopPropagation(); e.preventDefault(); PAD.id = e.pointerId; wake(); move(e);
+    try { stick.setPointerCapture(e.pointerId); } catch (err) { /* pointer already gone */ }
+  });
+  stick.addEventListener('pointermove', e => { if (PAD.id === e.pointerId) move(e); });
+  stick.addEventListener('pointerup', end); stick.addEventListener('pointercancel', end);
+}
+// ───────────────────────────────────────────────────────────────────────────
+// 70 · Interaction, camera solve, frame loop, HUD
+//      Nothing here moves linearly: every quantity rides a critically damped
+//      spring, and the scrub itself is a flywheel with magnetic detents.
+// ───────────────────────────────────────────────────────────────────────────
+const S = {
+  p: new Spring(0, 4.4), hold: new Spring(0, 6.5), orbit: new Spring(0, 2.1), px: new Spring(0, 4.5), py: new Spring(0, 4.5),
+  roll: new Spring(0, 2.6), kick: new Spring(0, 8), vel: new Spring(0, 9),
+  cx: new Spring(0, 5.2), cz: new Spring(0, 5.2), wx: new Spring(0, 13), wz: new Spring(0, 13),   // camera focus and wave origin trail the walker
+  cyaw: new Spring(0, 6), cpit: new Spring(5, 4), cfy: new Spring(2.3, 4), cH: new Spring(10, 3),  // view: yaw, pitch (deg), focus height, frame height H
+  ceil: new Spring(0, 3.2),                                                                         // bird view's cutaway: 0 = whole buildings, 1 = ground floors only
+};
+const IN = { pt: 0, pv: 0, holding: false, holdT: 0, dir: 1, mx: 0, my: 0, touched: false };
+// ── camera: three views, free look by dragging, and a lens that nothing may block ──
+const VIEWS = [
+  { han: '追', nm: 'Chase', pitch: 5, fy: 2.3, H: 10 },      // behind and a little above him; leans into his turns
+  { han: '影', nm: 'Cinema', pitch: -7, fy: 1.55, H: 10 },   // the original low angle down the alley
+  { han: '俯', nm: 'Bird', pitch: 56, fy: 1.0, H: 18 },      // high over the streets, buildings cut away to their ground floors
+];
+const CAM = { mode: 0, yaw: 0, pit: 0, manualT: 9, dragged: false };
+function setView(m) {
+  CAM.mode = ((m % 3) + 3) % 3; CAM.pit = 0; const v = VIEWS[CAM.mode];
+  if (CAM.mode === 1) CAM.yaw = Math.round(CAM.yaw / (2 * Math.PI)) * 2 * Math.PI;
+  callout({ han: v.han, en: 'View', nm: v.nm });
+}
+document.getElementById('view').addEventListener('pointerdown', e => { e.stopPropagation(); e.preventDefault(); wake(); setView(CAM.mode + 1); });
+// Distance along a ray to a building's box: -1 = the ray starts inside it, Infinity = it misses.
+function rayBox(ox, oy, oz, dx, dy, dz, f) {
+  let t0 = -1e9, t1 = 1e9, a, b;
+  if (Math.abs(dx) < 1e-6) { if (ox < f.x0 || ox > f.x1) return Infinity; } else { a = (f.x0 - ox) / dx; b = (f.x1 - ox) / dx; t0 = Math.max(t0, Math.min(a, b)); t1 = Math.min(t1, Math.max(a, b)); }
+  const h = Math.min(f.h, U.uCeil.value);
+  if (Math.abs(dy) < 1e-6) { if (oy < 0 || oy > h) return Infinity; } else { a = -oy / dy; b = (h - oy) / dy; t0 = Math.max(t0, Math.min(a, b)); t1 = Math.min(t1, Math.max(a, b)); }
+  if (Math.abs(dz) < 1e-6) { if (oz < f.zb || oz > f.zf) return Infinity; } else { a = (f.zb - oz) / dz; b = (f.zf - oz) / dz; t0 = Math.max(t0, Math.min(a, b)); t1 = Math.min(t1, Math.max(a, b)); }
+  return t0 > t1 || t1 < 0 ? Infinity : t0 < 0 ? -1 : t0;
+}
+// How far is the way clear from the subject back toward the lens (capped at 42 m)? The centre ray always counts.
+// Parallel rays from either side of the frame also count once the lens is more than a street's width away (the flat
+// drawing, the long end of the zoom): whatever they meet would sit huge in front of the picture. One that starts inside a wall is ignored.
+const SIDE_RAYS = [-1, -0.5, 0.5, 1];
+function clearance(F, dir, yaw, flat, halfW, dist) {
+  const rx = Math.cos(yaw), rz = -Math.sin(yaw), w = Math.max(halfW * 0.5, 5), side = Math.max(flat, sstep(9, 16, dist));
+  let c = 42, cs = 42;
+  for (const f of facades) {
+    if (Math.abs(f.x - F.x) > 60 + f.sx || Math.abs(f.z - F.z) > 60 + f.sz) continue;
+    const t = rayBox(F.x, F.y, F.z, -dir.x, -dir.y, -dir.z, f); if (t >= 0 && t < c) c = t;
+    if (side > 0.01) for (const k of SIDE_RAYS) {
+      const t2 = rayBox(F.x + rx * w * k, F.y, F.z + rz * w * k, -dir.x, -dir.y, -dir.z, f); if (t2 >= 0 && t2 < cs) cs = t2;
+    }
+  }
+  return lerp(c, Math.min(c, cs), side);
+}
+const FX = { shake: 0, shockT: -1, shockK: 1, flashT: -1, nextFlash: 6, P: 0, theta: OPT.fov0, dist: 318, thetaPrev: OPT.fov0, hb: 0 };
+
+function wake() { if (!IN.touched) { IN.touched = true; document.getElementById('hint').style.opacity = 0; } AUDIO.wake(); syncSound(); }
+const sndBtn = document.getElementById('snd');
+function syncSound() { setTimeout(() => { const on = AUDIO.running; sndBtn.classList.toggle('on', on); sndBtn.setAttribute('aria-pressed', on); }, 60); }
+sndBtn.addEventListener('click', e => { e.stopPropagation(); IN.touched = true; AUDIO.toggle(); syncSound(); });
+sndBtn.addEventListener('pointerdown', e => e.stopPropagation());
+
+canvas.addEventListener('wheel', e => {
+  e.preventDefault();
+  const dy = e.deltaY * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? innerHeight : 1);
+  IN.pv += clamp(dy, -260, 260) * 0.0007;                 // an impulse into the flywheel, never a position
+  if (!IN.touched) { IN.touched = true; document.getElementById('hint').style.opacity = 0; }
+  AUDIO.wake();
+}, { passive: false });
+
+const PT = { id: null, x: 0, y: 0, t: 0, drag: false, look: false, timer: 0, vy: 0, lastX: 0, lastY: 0, lastT: 0 };
+function startHold() { if (IN.holding) return; IN.holding = true; IN.holdT = 0; IN.dir = IN.mx >= 0 ? -1 : 1; }
+function endHold() {
+  if (!IN.holding) return; IN.holding = false;
+  if (IN.holdT > 0.18) { FX.shockT = 0; FX.shockK = 1; S.kick.v += 4.5; AUDIO.boom(); }      // reality snaps back
+}
+canvas.addEventListener('pointerdown', e => {
+  wake(); try { canvas.setPointerCapture(e.pointerId); } catch (err) { /* synthetic, or already released */ }
+  PT.id = e.pointerId; PT.x = PT.lastX = e.clientX; PT.y = PT.lastY = e.clientY; PT.t = PT.lastT = performance.now();
+  PT.drag = PT.look = false; PT.vy = 0; CAM.dragged = false;
+  clearTimeout(PT.timer);                                  // holding still stops time; moving first turns the camera instead
+  if (e.pointerType === 'touch' || e.button === 0) PT.timer = setTimeout(() => { if (!PT.drag && !PT.look && PT.id !== null) startHold(); }, e.pointerType === 'touch' ? 260 : 300);
+});
+canvas.addEventListener('pointermove', e => {
+  IN.mx = (e.clientX / innerWidth) * 2 - 1; IN.my = (e.clientY / innerHeight) * 2 - 1;
+  if (PT.id !== e.pointerId) return;
+  const touch = e.pointerType === 'touch', ax = e.clientX - PT.x, ay = e.clientY - PT.y;
+  if (!PT.drag && !PT.look && Math.hypot(ax, ay) > (touch ? 9 : 5)) {
+    if (touch && !IN.holding && Math.abs(ay) > Math.abs(ax) * 1.2) PT.drag = true; else PT.look = true;   // a touch that starts vertically scrubs
+    if (!IN.holding) clearTimeout(PT.timer);
+  }
+  if (PT.look) {                                           // free look: yaw without limit, pitch within reason
+    CAM.yaw -= (e.clientX - PT.lastX) * 0.0052; CAM.pit = clamp(CAM.pit + (e.clientY - PT.lastY) * 0.17, -26, 38);
+    CAM.manualT = 0; CAM.dragged = true;
+  } else if (PT.drag) {                                    // touch drag scrubs: finger up = unfold
+    const now = performance.now(), dy = PT.lastY - e.clientY, dtm = Math.max(1, now - PT.lastT) / 1000;
+    IN.pt += (dy / innerHeight) * 1.15; PT.vy = lerp(PT.vy, (dy / innerHeight) * 1.15 / dtm, 0.5); IN.pv = 0; PT.lastT = now;
+  }
+  PT.lastX = e.clientX; PT.lastY = e.clientY;
+});
+function pointerEnd(e) {
+  if (PT.id !== e.pointerId) return;
+  clearTimeout(PT.timer); PT.id = null; wake();
+  if (PT.drag) IN.pv = clamp(PT.vy, -2.5, 2.5);            // fling keeps its momentum
+  PT.drag = PT.look = false;
+  endHold(); if (e.pointerType === 'touch') { IN.mx *= 0.2; IN.my *= 0.2; }
+}
+canvas.addEventListener('pointerup', pointerEnd); canvas.addEventListener('pointercancel', pointerEnd);
+canvas.addEventListener('contextmenu', e => e.preventDefault());
+addEventListener('blur', () => { PT.id = null; endHold(); KEYS.clear(); });
+// WASD / arrows walk · Space folds · Q E R F are the moves · V changes view · [ ] or PageUp / PageDown scrub · M sound
+const WALK_KEYS = ['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'];
+const MOVE_KEYS = { ' ': 'step', shift: 'step', q: 'sever', j: 'sever', e: 'upfall', k: 'upfall', r: 'flat', l: 'flat', f: 'zero', enter: 'zero', 1: 'step', 2: 'sever', 3: 'upfall', 4: 'flat', 5: 'zero' };
+// Letters and digits are read by physical position, so the keys work under any layout or input method.
+const keyOf = e => { const c = e.code || ''; return c.startsWith('Key') ? c.slice(3).toLowerCase() : c.startsWith('Digit') ? c.slice(5) : c === 'Space' ? ' ' : (e.key || '').toLowerCase(); };
+addEventListener('keydown', e => {
+  if (e.metaKey || e.ctrlKey || e.altKey) return;
+  const k = keyOf(e);
+  if (WALK_KEYS.includes(k)) { KEYS.add(k); wake(); e.preventDefault(); return; }
+  if (MOVE_KEYS[k]) { e.preventDefault(); if (!e.repeat) { wake(); cast(MOVE_KEYS[k]); } }
+  else if (k === 'pagedown' || k === ']') { IN.pv += 0.4; wake(); e.preventDefault(); }
+  else if (k === 'pageup' || k === '[') { IN.pv -= 0.4; wake(); e.preventDefault(); }
+  else if (k === 'm') { AUDIO.toggle(); syncSound(); }
+  else if (k === 'v' || k === 'c') { wake(); setView(CAM.mode + 1); }
+});
+addEventListener('keyup', e => KEYS.delete(keyOf(e)));
+
+// 2D-to-3D anamorphic compensation. Blend the projective w row from perspective
+// (w = zd) to the focal distance (w = d): flat = 1 is exactly orthographic and matches
+// the perspective frustum at the focal plane, so the subject never changes size.
+// The z row is re-derived so near → -1, far → +1 for the blended denominator.
+function flattenProjection(flat, d) {
+  const e = camera.projectionMatrix.elements, n = camera.near, f = camera.far, a = 1 - flat, b = flat * d;
+  const alpha = (a * (f + n) + 2 * b) / (f - n), beta = -(a * n + b) - alpha * n;
+  e[10] = -alpha; e[14] = beta; e[11] = -a; e[15] = b;
+  camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
+}
+const hud = { fov: document.getElementById('hFov'), dist: document.getElementById('hDist'), ph: document.getElementById('hPhase'), nm: document.getElementById('hName'), tick: document.getElementById('hTick'), last: '' };
+const _F = new THREE.Vector3(), _dir = new THREE.Vector3(), _h = new THREE.Vector3();
+let wall = 0;
+
+function tick(dt) {
+  wall += dt;
+  // ── scrub flywheel: friction, magnetic detents at 0 and 1, soft end-stops ──
+  IN.pv *= Math.exp(-2.5 * dt);
+  for (const d0 of [0, 1]) { const d = IN.pt - d0, a = Math.abs(d); if (a < 0.06 && !PT.drag) IN.pv -= d * 9 * (1 - a / 0.06) * dt; }   // subtle: a slow wheel can always leave
+  if (IN.pt < 0) { IN.pv += -IN.pt * 190 * dt; IN.pv *= Math.exp(-14 * dt); }
+  if (IN.pt > 1) { IN.pv += (1 - IN.pt) * 190 * dt; IN.pv *= Math.exp(-14 * dt); }
+  IN.pt = clamp(IN.pt + IN.pv * dt, -0.04, 1.04);
+  S.p.t = clamp(IN.pt, 0, 1);
+  const P = FX.P = clamp(S.p.step(dt), 0, 1), sm = sstep(0, 1, P);
+
+  // ── bullet-time rift ──
+  if (IN.holding) IN.holdT += dt;
+  S.hold.t = IN.holding ? 1 : 0;
+  const hb = FX.hb = clamp(S.hold.step(dt), 0, 1);
+  S.orbit.t = IN.holding ? IN.dir * Math.min(0.72, 0.5 * sstep(0, 3.2, IN.holdT) + 0.05 * IN.holdT) * lerp(0.1, 1, sm) : 0;
+  S.roll.t = IN.holding ? -IN.dir * 0.07 * sm : 0;
+  const par = lerp(0.35, 3.0, P) * DEG;                    // cursor parallax: a hint on paper, generous in 3D
+  S.px.t = -IN.mx * par; S.py.t = IN.my * par * 0.6;
+  S.orbit.step(dt); S.roll.step(dt); S.px.step(dt); S.py.step(dt); S.kick.step(dt);
+
+  // ── view: yaw is free once the world has depth; on paper the drawing is always seen from the south ──
+  const view = VIEWS[CAM.mode], free = sstep(0.2, 0.65, P);
+  CAM.manualT += dt;
+  // steer: forward-and-sideways input turns the chase camera; pure sideways input leaves it alone, so he can cross the frame
+  if (CAM.mode !== 1 && CAM.manualT > 0.7 && !IN.holding && HS.speed > 0.5) CAM.yaw -= HS.ix * Math.max(0, -HS.iz) * 1.1 * dt;
+  S.ceil.t = CAM.mode === 2 ? sstep(0.35, 0.8, P) : 0; U.uCeil.value = 4.2 * Math.pow(95, 1 - clamp(S.ceil.step(dt), 0, 1));
+  if (CAM.mode === 1 && CAM.manualT > 2.5) CAM.yaw += (Math.round(CAM.yaw / (2 * Math.PI)) * 2 * Math.PI - CAM.yaw) * (1 - Math.exp(-1.6 * dt));   // cinema drifts back to its axis
+  S.cyaw.t = CAM.yaw; S.cpit.t = view.pitch + CAM.pit; S.cfy.t = view.fy; S.cH.t = view.H;
+  const yaw = S.cyaw.step(dt) * free + S.orbit.x * (CAM.dragged ? 0 : 1) + S.px.x;
+  OPT.H = S.cH.step(dt);
+
+  // ── the walker and his moves; time stops for the world, never for him ──
+  movesTick(dt, yaw);
+  const timeScale = (1 - 0.985 * hb) * MS.tscale;
+  S.cx.t = S.wx.t = HS.x; S.cz.t = S.wz.t = HS.z;
+  const fx = S.cx.step(dt), fz = S.cz.step(dt);
+  HERO.set(S.wx.step(dt), 1.15 + HS.levY, S.wz.step(dt));
+
+  // ── exact dolly zoom ──  d = H / (2·tan(θ/2)), θ: 1.8° → 68°
+  const sol = solveDolly(P);
+  // release punch: FOV kicks, subject stays locked. ZERO pulls the lens long the same way (a dolly-out vertigo).
+  const tanHalf = sol.tanHalf * Math.exp(0.16 * clamp(S.kick.x, -1, 1.5) - 0.85 * MS.zoom.step(dt));
+  const theta = FX.theta = 2 * Math.atan(tanHalf), dist = FX.dist = OPT.H / (2 * tanHalf);
+  _F.set(fx, lerp(3.45 * OPT.H / 10, S.cfy.step(dt), sm) + HS.levY * 0.82, fz);
+  let pitch = clamp(lerp(4.6, S.cpit.step(dt), sm), -16, 68) * DEG + S.py.x - hb * sm * 2.5 * DEG * (CAM.mode === 1 ? 1 : 0.3);
+  pitch = Math.max(pitch, -Math.asin(clamp((_F.y - 0.3) / dist, 0, 1)));      // the lens never sinks below the wet road
+  const cp = Math.cos(pitch);
+  _dir.set(-Math.sin(yaw) * cp, -Math.sin(pitch), -Math.cos(yaw) * cp);
+  camera.position.copy(_F).addScaledVector(_dir, -dist);
+  camera.up.set(0, 1, 0); camera.lookAt(_F); camera.rotateZ(S.roll.x);
+  if (FX.shake > 0.003) {                                  // a building coming down shakes the tripod
+    FX.shake *= Math.exp(-3.2 * dt); const k = FX.shake * 0.2;
+    camera.position.x += Math.sin(wall * 71) * k; camera.position.y += Math.abs(Math.sin(wall * 93 + 1)) * k * 0.7; camera.rotateZ(Math.sin(wall * 57) * FX.shake * 0.012);
+  }
+  // nothing may stand between lens and subject: the near plane starts where the way is clear
+  const flat = 1 - sstep(0, 0.3, P), clr = clearance(_F, _dir, yaw, flat, OPT.H * camera.aspect * 0.5, dist);
+  camera.fov = theta / DEG; camera.near = Math.max(0.12, dist - Math.max(1.2, clr - 0.25)); camera.far = dist + 1000;
+  camera.updateProjectionMatrix(); flattenProjection(flat, dist); camera.updateMatrixWorld(true);
+  U.uRainC.value.set(_F.x + _dir.x * 19, _F.z + _dir.z * 19);
+  S.vel.t = Math.abs(theta - FX.thetaPrev) / Math.max(dt, 1e-4); FX.thetaPrev = theta;
+  const vel = S.vel.step(dt);
+
+  // ── uniforms ──
+  U.uP.value = P; U.uFocus.value = dist; U.uBullet.value = hb; U.uFogStart.value = Math.max(0, dist - 7.42);
+  U.uFlat.value = 1 - sstep(0, 0.3, P);                    // anamorphic compensation releases early
+  let wr = 2 * (Math.exp(5.86 * P) - 1);                   // wavefront radius, metres from the protagonist
+  if (MS.zmode === 1) wr = Math.min(wr, MS.cap); else if (MS.zmode >= 2) wr = MS.cap;      // ZERO owns the wave while it runs
+  U.uWaveR.value = wr;
+  U.uInk.value = 1 - sstep(0, 0.25, P);
+  const wdt = dt * (0.12 + 0.88 * Math.min(timeScale, 1));  // world time: slows to a crawl in stasis
+  U.uTime.value += wdt; destroyTick(wdt);
+  U.uRainT.value += dt * timeScale * U.uRainV.value * Math.max(sstep(0.03, 0.3, P), HS.lev);   // frozen ink until the page opens — or gravity lets go
+  RU.uGate.value = Math.max(sstep(0.004, 0.04, P) * (1 - sstep(0.965, 1, P)), MS.gate);
+  RU.uBoil.value = Math.floor(wall * 4) * 0.37;
+  if (FX.shockT >= 0) {
+    FX.shockT += dt; RU.uShockR.value = 75 * (1 - Math.exp(-1.7 * FX.shockT));
+    RU.uShockA.value = FX.shockK * Math.exp(-1.25 * FX.shockT) * (1 - sstep(2, 3.2, FX.shockT));
+    if (FX.shockT > 3.2) { FX.shockT = -1; RU.uShockA.value = 0; }
+  }
+  // lightning, only once the sky exists
+  FX.nextFlash -= dt * timeScale;
+  if (FX.nextFlash < 0 && P > 0.55) { FX.nextFlash = 9 + Math.random() * 13; FX.flashT = 0; AUDIO.thunder(sstep(0.5, 0.9, P)); }
+  let fl = 0;
+  if (FX.flashT >= 0) {
+    const t = FX.flashT += dt * (0.2 + 0.8 * timeScale);
+    fl = Math.max(Math.exp(-t * 15), t > 0.11 ? 0.7 * Math.exp(-(t - 0.11) * 19) : 0, t > 0.27 ? 0.95 * Math.exp(-(t - 0.27) * 8) : 0);
+    if (t > 1.6) FX.flashT = -1;
+  }
+  U.uFlash.value = fl * sstep(0.45, 0.75, P);
+  U.uGlitch.value = clamp(fl * 0.85 + RU.uShockA.value * 0.5 + MS.glitch, 0, 1);
+  updateLights(U.uTime.value, U.uGlitch.value, 1 + 2.4 * MS.over, _F.x, _F.z, camera.position, _dir.x, _dir.z);
+  heroUpdate(wall, dt);
+  FU.uCA.value = clamp(vel * 0.06 + Math.abs(S.kick.x) * 0.02 + hb * 0.004 + MS.ca * 0.03, 0, 0.07);
+  FU.uExpo.value = lerp(0.95, 1.05, P) * (1 + 0.5 * MS.over);
+  FU.uBloom.value = 0.36 * (1 + 1.3 * MS.over); FU.uInv.value = MS.inv;
+  SM.k = clamp(0.8 * hb * sstep(0.12, 0.5, P) + Math.min(vel * 0.5, 0.45) * P + 0.5 * Math.min(MS.ca, 1), 0, 0.86);
+  // where the protagonist sits on screen (centre of the dispersion lens)
+  _h.copy(HERO).applyMatrix4(camera.matrixWorldInverse);
+  const pe = camera.projectionMatrix.elements, w2 = pe[11] * _h.z + pe[15];
+  FU.uHeroS.value.set(0.5 + 0.5 * pe[0] * _h.x / w2, 0.5 + 0.5 * pe[5] * _h.y / w2);
+  AUDIO.update(P * MS.audP, vel, Math.max(hb, MS.zmode === 2 ? 1 : 0), dt);
+
+  // ── HUD ──
+  const deg = theta / DEG, txt = (deg < 10 ? '0' : '') + deg.toFixed(1) + '°';
+  if (txt !== hud.last || true) {
+    hud.last = txt; hud.fov.textContent = txt; hud.dist.textContent = dist.toFixed(1).padStart(5, '0') + ' m';
+    hud.ph.textContent = P.toFixed(3); hud.nm.textContent = MS.zmode ? 'zero' : hb > 0.5 ? 'stasis' : HS.lev > 0.5 ? 'upfall' : P < 0.015 ? 'ink' : P > 0.985 ? 'neon' : 'collapse';
+    hud.tick.style.left = (P * 100).toFixed(2) + '%';
+    const k = sstep(0.2, 0.4, P), kq = Math.round(k * 20);
+    if (kq !== hud.k) { hud.k = kq; const c = Math.round(lerp(22, 255, k)), root = document.documentElement.style;
+      root.setProperty('--hud', `rgb(${c},${c},${Math.round(lerp(26, 255, k))})`);
+      root.setProperty('--halo', `rgb(${Math.round(lerp(236, 0, k))},${Math.round(lerp(229, 0, k))},${Math.round(lerp(212, 4, k))})`); }
+  }
+}
+
+// frame loop + quality governor (drops resolution if the GPU cannot hold ~45 fps)
+let last = performance.now(), slow = 0, fast = 0;
+const GOV = { gl: renderer.getContext(), ext: null, q: null, busy: false, sum: 0, n: 0, cool: 0 };
+GOV.ext = GOV.gl.getExtension('EXT_disjoint_timer_query_webgl2');
+function rescale(k) { const s = clamp(Q.scale * k, 0.55, 1); if (Math.abs(s - Q.scale) > 0.01) { Q.scale = s; resize(); } GOV.cool = 90; }
+function frame(now) {
+  requestAnimationFrame(frame);
+  let dt = (now - last) / 1000; last = now;
+  const stalled = dt > 0.25; if (stalled) dt = 1 / 60;
+  const { gl, ext } = GOV; GOV.cool--;
+  if (ext) {                                             // true GPU cost of the frame
+    if (GOV.busy && gl.getQueryParameter(GOV.q, gl.QUERY_RESULT_AVAILABLE)) {
+      if (!gl.getParameter(ext.GPU_DISJOINT_EXT) && !stalled) { GOV.sum += Math.min(gl.getQueryParameter(GOV.q, gl.QUERY_RESULT) / 1e6, 40); GOV.n++; }
+      gl.deleteQuery(GOV.q); GOV.busy = false;
+      if (GOV.n >= 30) { const ms = GOV.sum / GOV.n; GOV.sum = GOV.n = 0; if (GOV.cool < 0) { if (ms > 15) rescale(0.85); else if (ms < 6.5 && Q.scale < 1) rescale(1.1); } }
+    }
+  } else if (!stalled) {                                 // fallback: only react to clearly missed frames (< 27 fps)
+    if (dt > 1 / 27) slow++; else fast++;
+    if (slow + fast >= 150) { if (slow > 110 && GOV.cool < 0) rescale(0.85); slow = fast = 0; }
+  }
+  tick(Math.min(dt, 1 / 20));
+  const measure = ext && !GOV.busy;
+  if (measure) { GOV.q = gl.createQuery(); gl.beginQuery(ext.TIME_ELAPSED_EXT, GOV.q); }
+  composer.render(dt);
+  if (measure) { gl.endQuery(ext.TIME_ELAPSED_EXT); GOV.busy = true; }
+}
+tick(1 / 60);
+// warm-up: draw the moves' meshes once (invisible: zero alpha, zero radius) so their shaders compile now, not on first cast
+for (const g of ghosts) g.grp.visible = true; foldMesh.visible = true; composer.render(0);
+for (const g of ghosts) g.grp.visible = false; foldMesh.visible = false;
+requestAnimationFrame(frame);
+
+// test hooks (also handy in the console): DC.set(0.6), DC.hold(true), DC.step(120), DC.cast('sever'), DC.walk(1, 0)
+window.DC = {
+  set(p) { IN.pt = p; IN.pv = 0; S.p.snap(clamp(p, 0, 1)); }, go(p) { IN.pt = p; IN.pv = 0; },
+  hold(b) { b ? startHold() : endHold(); },
+  step(n = 1, dt = 1 / 60) { for (let i = 0; i < n; i++) tick(dt); composer.render(dt); return { P: FX.P, fov: FX.theta / DEG, dist: FX.dist }; },
+  shot(q = 0.82) { composer.render(0); return canvas.toDataURL('image/jpeg', q); },
+  cast, walk(x = 0, z = 0) { PAD.x = x; PAD.y = z; }, walkable, setView, look(dyaw = 0, dpit = 0) { CAM.yaw += dyaw; CAM.pit += dpit; CAM.manualT = 0; },
+  CAM, VIEWS, facades, CUTS, RUIN, severWorld, restoreAll, LIGHTS, clearance,
+  IN, S, FX, U, RU, FU, Q, HS, MS, KEYS, camera, scene, renderer, resize, AUDIO,
+};
+</script>
+</body>
+</html>

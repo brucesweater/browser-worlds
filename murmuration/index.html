@@ -1,0 +1,1754 @@
+<title>Murmuration</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:ital,opsz,wght@0,6..96,400..700;1,6..96,400..700&family=DM+Mono:wght@400;500&family=Hanken+Grotesk:wght@400;500;600&display=swap">
+<style>
+/* Layout: a field notebook pinned to the left of an open sky. Each chapter is one note, held in place while the sun sets behind it. */
+:root{
+  --ink:#16131c;
+  --cream:#f6eee3;
+  --ember:#f3a874;
+  --haze:#c7c3d0;
+  --night:#14172f;
+  --halo-light:rgba(240,232,226,.62);
+  --halo-dark:rgba(18,16,34,.5);
+  --shade:rgba(10,8,18,.55);
+  --chrome:#16131c;
+  --display:"Bodoni Moda","Bodoni 72",Didot,"Times New Roman",serif;
+  --body:"Hanken Grotesk","Helvetica Neue",Helvetica,Arial,sans-serif;
+  --mono:"DM Mono",ui-monospace,"SF Mono",Menlo,Consolas,monospace;
+  --gutter:clamp(16px,5vw,76px);
+  color-scheme:light;
+}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;background:var(--haze);color:var(--ink);font-family:var(--body);font-size:16px;line-height:1.6;overflow:hidden;-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
+.no-gl body{background:linear-gradient(180deg,#8fa4be,#cdc8d4 55%,#f4dcc1 80%,#2a2230 80%)}
+
+#sky,#loupe{position:fixed;inset:0;width:100%;height:100%;display:block}
+#loupe{pointer-events:none}
+
+#story{position:fixed;inset:0;overflow-x:hidden;overflow-y:auto;overscroll-behavior:none;padding-inline:var(--gutter);outline:none;
+  -webkit-mask-image:linear-gradient(180deg,transparent 0,#000 11%,#000 74%,transparent 88%);
+  mask-image:linear-gradient(180deg,transparent 0,#000 11%,#000 74%,transparent 88%);
+  scrollbar-width:none}
+#story::-webkit-scrollbar{display:none}
+@media (prefers-reduced-motion:no-preference){#story{scroll-behavior:smooth}}
+
+/* chapters */
+.ch{position:relative;min-height:190vh;min-height:190svh;--fg:var(--ink);--inv:var(--cream);--halo:var(--halo-light);color:var(--fg)}
+.ch[data-tone="cream"]{--fg:var(--cream);--inv:var(--ink);--halo:var(--halo-dark)}
+.ch:last-of-type{min-height:190vh;min-height:190svh}
+.colophon{min-height:100vh;min-height:100svh;color:var(--cream);display:flex;flex-direction:column;gap:1rem;padding-block:20vh 0;width:min(100%,34rem);text-shadow:0 0 1rem var(--halo-dark)}
+.colophon .stamp{opacity:.85}
+.card{position:sticky;top:clamp(84px,14vh,150px);width:min(100%,27rem);display:flex;flex-direction:column;gap:1.1rem;padding-block:0 2rem;text-shadow:0 0 1.2rem var(--halo),0 0 .3rem var(--halo)}
+.stamp{font-family:var(--mono);font-size:.7rem;letter-spacing:.14em;text-transform:uppercase;display:flex;gap:.8em;align-items:center;margin:0}
+.stamp::before{content:"";width:1.8rem;height:1px;background:currentColor;opacity:.7}
+.stamp b{font-weight:500}
+.stamp span{opacity:.7}
+h2{font-family:var(--display);font-style:italic;font-weight:400;font-size:clamp(2.5rem,4.6vw,4.2rem);line-height:.98;letter-spacing:-.025em;margin:0;text-wrap:balance}
+.card p{margin:0}
+.prose{font-size:clamp(1rem,.35vw + .92rem,1.1rem);line-height:1.62;max-width:60ch}
+
+/* hero */
+.hero{min-height:100vh;min-height:100svh;display:flex;align-items:flex-end}
+.hero-inner{width:100%;display:flex;flex-direction:column;gap:clamp(.9rem,2.2vh,1.6rem);padding-block:0 clamp(150px,30vh,300px);text-shadow:0 0 1.4rem var(--halo)}
+.eyebrow{font-family:var(--mono);font-size:.7rem;letter-spacing:.14em;text-transform:uppercase;margin:0;display:flex;flex-wrap:wrap;gap:.35em 1.1em;align-items:baseline}
+.eyebrow i{font-family:var(--display);font-size:1.12rem;letter-spacing:0;text-transform:none}
+.eyebrow .sep{width:.3rem;height:.3rem;border-radius:50%;background:currentColor;opacity:.55;align-self:center}
+.title{font-family:var(--display);font-style:italic;font-weight:400;font-size:clamp(3.2rem,15vw,16rem);line-height:.8;letter-spacing:-.045em;margin:0 0 0 -.04em;white-space:nowrap}
+.hero-foot{display:grid;grid-template-columns:minmax(0,33rem) auto;gap:1.4rem 3rem;align-items:end;justify-content:space-between}
+.deck{font-size:clamp(1.04rem,.6vw + .9rem,1.3rem);line-height:1.5;margin:0;max-width:38ch}
+.cue{font-family:var(--mono);font-size:.68rem;letter-spacing:.14em;text-transform:uppercase;margin:0;display:flex;align-items:center;gap:.8rem;white-space:nowrap}
+.cue-line{display:block;width:1px;height:2.4rem;background:currentColor;transform-origin:top}
+@media (prefers-reduced-motion:no-preference){.cue-line{animation:cue 2.6s cubic-bezier(.6,0,.2,1) infinite}}
+@keyframes cue{0%{transform:scaleY(0);opacity:1}55%{transform:scaleY(1);opacity:1}100%{transform:scaleY(1);opacity:0}}
+
+/* controls */
+.rules{display:flex;flex-direction:column;gap:.85rem;margin-top:.2rem}
+.rule{display:flex;flex-direction:column;gap:.15rem}
+.rule-head{display:flex;justify-content:space-between;align-items:baseline;gap:1rem}
+.rule label{font-family:var(--mono);font-size:.7rem;letter-spacing:.13em;text-transform:uppercase}
+.rule label span{letter-spacing:.02em;text-transform:none;opacity:.72;margin-left:.6em}
+.rule output{font-family:var(--mono);font-size:.76rem;font-variant-numeric:tabular-nums}
+input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:24px;background:transparent;margin:0;color:inherit;cursor:pointer;--p:33.3%}
+input[type=range]::-webkit-slider-runnable-track{height:1px;background:linear-gradient(90deg,currentColor var(--p),color-mix(in srgb,currentColor 28%,transparent) var(--p))}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;appearance:none;width:13px;height:13px;border-radius:50%;background:currentColor;margin-top:-6px;border:0;box-shadow:0 0 0 6px color-mix(in srgb,currentColor 12%,transparent)}
+input[type=range]::-moz-range-track{height:1px;background:color-mix(in srgb,currentColor 28%,transparent)}
+input[type=range]::-moz-range-progress{height:1px;background:currentColor}
+input[type=range]::-moz-range-thumb{width:13px;height:13px;border:0;border-radius:50%;background:currentColor}
+input[type=range]:focus-visible{outline:none}
+input[type=range]:focus-visible::-webkit-slider-thumb{box-shadow:0 0 0 3px var(--inv),0 0 0 4.5px currentColor}
+input[type=range]:focus-visible::-moz-range-thumb{box-shadow:0 0 0 3px var(--inv),0 0 0 4.5px currentColor}
+
+.row{display:flex;flex-wrap:wrap;gap:.5rem;align-items:center}
+.btn{font:500 .68rem/1 var(--mono);letter-spacing:.13em;text-transform:uppercase;color:inherit;background:transparent;border:1px solid color-mix(in srgb,currentColor 42%,transparent);padding:.78em 1.05em .72em;border-radius:2px;cursor:pointer;text-shadow:none;transition:background-color .2s,border-color .2s,color .2s}
+.btn:hover{border-color:currentColor}
+.btn[aria-pressed="true"],.btn.solid{background:var(--fg);color:var(--inv);border-color:var(--fg)}
+.btn.solid:hover{background:color-mix(in srgb,var(--fg) 86%,var(--inv))}
+:focus-visible{outline:1.5px solid currentColor;outline-offset:3px}
+
+.readout{font-family:var(--mono);font-size:.74rem;line-height:1.6;font-variant-numeric:tabular-nums;border-top:1px solid color-mix(in srgb,currentColor 30%,transparent);padding-top:.85rem;max-width:44ch;min-height:3.4em}
+.readout b{font-weight:500}
+
+.write{display:flex;flex-direction:column;gap:.7rem}
+.write label{font-family:var(--mono);font-size:.7rem;letter-spacing:.13em;text-transform:uppercase}
+.write input[type=text]{width:100%;min-width:0;font-family:var(--display);font-style:italic;font-size:2rem;line-height:1.2;background:transparent;border:0;border-bottom:1px solid currentColor;border-radius:0;color:inherit;padding:.1em 0 .15em;text-shadow:inherit}
+.write input[type=text]:focus-visible{outline:none;border-bottom-width:2px}
+
+.sources{font-family:var(--mono);font-size:.7rem;line-height:1.75;letter-spacing:.02em;max-width:56ch;display:flex;flex-direction:column;gap:.6rem;padding-top:1rem;border-top:1px solid color-mix(in srgb,currentColor 25%,transparent)}
+.sources i{font-style:normal;opacity:.75}
+
+/* chrome */
+.top{position:fixed;top:0;left:0;right:0;display:flex;justify-content:space-between;align-items:center;gap:1rem;padding:calc(14px + env(safe-area-inset-top,0px)) var(--gutter) 14px;color:var(--chrome);pointer-events:none;z-index:3;transition:color .6s}
+.top > *{pointer-events:auto}
+.mark{display:flex;align-items:baseline;gap:.55rem;color:inherit;text-decoration:none;font-family:var(--mono);font-size:.68rem;letter-spacing:.16em;text-transform:uppercase;opacity:0;transition:opacity .5s}
+.mark em{font-family:var(--display);font-size:1.45rem;letter-spacing:0;text-transform:none;line-height:1}
+.past-hero .mark{opacity:1}
+.sound{display:inline-flex;align-items:center;gap:.6rem;color:inherit;border-color:color-mix(in srgb,currentColor 40%,transparent)}
+.bars{display:inline-flex;gap:2px;height:10px;align-items:flex-end}
+.bars i{display:block;width:2px;height:3px;background:currentColor}
+.sound[aria-pressed="true"]{background:transparent;color:inherit;border-color:currentColor}
+@media (prefers-reduced-motion:no-preference){
+  .sound[aria-pressed="true"] .bars i{animation:bar 1.1s ease-in-out infinite}
+  .bars i:nth-child(2){animation-delay:-.35s}.bars i:nth-child(3){animation-delay:-.7s}.bars i:nth-child(4){animation-delay:-.2s}
+}
+@keyframes bar{0%,100%{height:3px}50%{height:10px}}
+
+.rail{position:fixed;right:calc(var(--gutter)*.45);top:50%;transform:translateY(-50%);display:flex;flex-direction:column;align-items:flex-end;gap:.85rem;z-index:3;color:var(--chrome);font-family:var(--mono);font-size:.64rem;letter-spacing:.1em;opacity:0;visibility:hidden;transition:color .6s,opacity .6s,visibility .6s}
+.past-hero .rail{opacity:1;visibility:visible}
+.rail a{display:flex;align-items:center;gap:.7rem;color:inherit;text-decoration:none;opacity:.5;transition:opacity .3s;font-variant-numeric:tabular-nums}
+.rail a .nm{opacity:0;transform:translateX(6px);transition:opacity .3s,transform .3s;white-space:nowrap;text-transform:uppercase}
+.rail a::after{content:"";width:12px;height:1px;background:currentColor;transition:width .35s}
+.rail a:hover,.rail a.on{opacity:1}
+.rail a:hover .nm,.rail a:focus-visible .nm{opacity:1;transform:none}
+.rail a.on::after{width:30px}
+.rail-unit{opacity:.5;text-transform:uppercase;letter-spacing:.14em;margin-top:.4rem}
+
+.hud{position:fixed;left:0;right:0;bottom:0;padding:0 var(--gutter) calc(14px + env(safe-area-inset-bottom,0px));display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:.3rem 2rem;color:var(--cream);font-family:var(--mono);font-size:.66rem;letter-spacing:.11em;text-transform:uppercase;pointer-events:none;z-index:2;text-shadow:0 1px 10px var(--shade)}
+.hud p{margin:0}
+.hud .n{font-variant-numeric:tabular-nums}
+.hud .dot{display:inline-block;width:3px;height:3px;border-radius:50%;background:currentColor;opacity:.6;margin:0 .7em;vertical-align:middle}
+
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+
+@media (max-width:760px){
+  .rail{display:none}
+  .ch:not(.hero){min-height:170vh;min-height:170svh}
+  .card{top:calc(64px + env(safe-area-inset-top,0px));gap:.85rem}
+  h2{font-size:clamp(2.2rem,10vw,2.8rem)}
+  .prose{font-size:.98rem;line-height:1.55}
+  .hero-foot{grid-template-columns:1fr}
+  .hero-inner{padding-block:0 clamp(120px,22vh,220px)}
+  .hud{font-size:.6rem}
+  .hud-hint{display:none}
+  #story{-webkit-mask-image:linear-gradient(180deg,transparent 0,#000 9%,#000 78%,transparent 90%);mask-image:linear-gradient(180deg,transparent 0,#000 9%,#000 78%,transparent 90%)}
+}
+</style>
+
+<canvas id="sky" aria-hidden="true"></canvas>
+<canvas id="loupe" aria-hidden="true"></canvas>
+
+<header class="top">
+  <a class="mark" href="#c0"><em>M</em><span>Murmuration</span></a>
+  <button class="btn sound" id="sound" type="button" aria-pressed="false"><span class="bars" aria-hidden="true"><i></i><i></i><i></i><i></i></span><span class="lbl">Sound off</span></button>
+</header>
+
+<nav class="rail" aria-label="Chapters">
+  <a href="#c0" data-i="0"><span class="nm">Murmuration</span><span>−35</span></a>
+  <a href="#c1" data-i="1"><span class="nm">Nobody leads</span><span>−24</span></a>
+  <a href="#c2" data-i="2"><span class="nm">Seven is enough</span><span>−15</span></a>
+  <a href="#c3" data-i="3"><span class="nm">The shiver</span><span>−8</span></a>
+  <a href="#c4" data-i="4"><span class="nm">Write in the sky</span><span>−3</span></a>
+  <a href="#c5" data-i="5"><span class="nm">The roost</span><span>+5</span></a>
+  <span class="rail-unit">min to sunset</span>
+</nav>
+
+<main id="story" tabindex="-1">
+
+  <section class="ch hero" id="c0" data-tone="ink">
+    <div class="hero-inner">
+      <p class="eyebrow"><i>Sturnus vulgaris</i><span class="sep"></span><span>Wadden Sea marshes</span><span class="sep"></span><span>35 min to sunset</span></p>
+      <h1 class="title">Murmuration</h1>
+      <div class="hero-foot">
+        <p class="deck"><span class="js-n">6,000</span> starlings, and none of them is in charge. <span class="js-touch" data-touch="Drag across the sky.">Move your cursor into the sky.</span> You are the falcon now, and they will get out of your way.</p>
+        <p class="cue"><span class="cue-line" aria-hidden="true"></span>Scroll to let the sun go down</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="ch" id="c1" data-tone="ink">
+    <div class="card">
+      <p class="stamp"><b>T −24 min</b><span>The rules</span></p>
+      <h2>Nobody leads.</h2>
+      <p class="prose">In 1987 Craig Reynolds built a flock in software from three rules that every bird applies to the birds around it. Keep a little space. Fly the way your neighbours fly. Stay close to them. Nothing tells the flock where to go, and it still moves as one.</p>
+      <div class="rules" role="group" aria-label="Flocking rules">
+        <div class="rule">
+          <div class="rule-head"><label for="r-sep">Separation<span>keep a little space</span></label><output id="o-sep" for="r-sep">1.00×</output></div>
+          <input type="range" id="r-sep" min="0" max="3" step="0.01" value="1">
+        </div>
+        <div class="rule">
+          <div class="rule-head"><label for="r-ali">Alignment<span>match their heading</span></label><output id="o-ali" for="r-ali">1.00×</output></div>
+          <input type="range" id="r-ali" min="0" max="3" step="0.01" value="1">
+        </div>
+        <div class="rule">
+          <div class="rule-head"><label for="r-coh">Cohesion<span>drift toward the middle</span></label><output id="o-coh" for="r-coh">1.00×</output></div>
+          <input type="range" id="r-coh" min="0" max="3" step="0.01" value="1">
+        </div>
+      </div>
+      <div class="row" role="group" aria-label="Presets">
+        <button class="btn" type="button" data-preset="murmuration" aria-pressed="true">Murmuration</button>
+        <button class="btn" type="button" data-preset="swarm" aria-pressed="false">Swarm</button>
+        <button class="btn" type="button" data-preset="scatter" aria-pressed="false">Scatter</button>
+      </div>
+    </div>
+  </section>
+
+  <section class="ch" id="c2" data-tone="cream">
+    <div class="card">
+      <p class="stamp"><b>T −15 min</b><span>The network</span></p>
+      <h2>Seven is enough.</h2>
+      <p class="prose">In 2008 a team in Rome photographed starling flocks over Termini station with synchronised cameras and rebuilt each one in three dimensions. Every bird was tracking about seven neighbours, however near or far those neighbours were. Because the count stays fixed while the distances change, the flock holds together even when it stretches thin.</p>
+      <div class="row"><button class="btn" type="button" id="links" aria-pressed="false">Show every link</button></div>
+      <p class="readout" id="lensOut" aria-live="polite">Picking a bird…</p>
+    </div>
+  </section>
+
+  <section class="ch" id="c3" data-tone="cream">
+    <div class="card">
+      <p class="stamp"><b>T −8 min</b><span>The shiver</span></p>
+      <h2>A shiver crosses the sky.</h2>
+      <p class="prose">When a peregrine dives, the birds in its path bank hard to get away. Their neighbours copy the turn, the next birds copy theirs, and a ripple runs through the whole flock before the falcon can single anyone out. Measured over Rome, a turn passed from bird to bird at 20 to 40 metres a second and barely faded on the way.</p>
+      <p class="readout" id="waveOut" aria-live="polite"><span class="js-touch" data-touch="Tap the sky to send the falcon in.">Click the sky to send the falcon in.</span></p>
+    </div>
+  </section>
+
+  <section class="ch" id="c4" data-tone="cream">
+    <div class="card">
+      <p class="stamp"><b>T −3 min</b><span>A trick</span></p>
+      <h2>Ask them to write.</h2>
+      <p class="prose">Real starlings never do this. Give each bird a point to fly to instead of neighbours to follow, though, and <span class="js-n">6,000</span> of them will hold a word in the air for as long as you ask.</p>
+      <form class="write" id="writeForm" autocomplete="off">
+        <label for="word">Word for the sky</label>
+        <input type="text" id="word" name="word" value="together" maxlength="12" spellcheck="false">
+        <div class="row">
+          <button class="btn solid" type="submit">Write it</button>
+          <button class="btn" type="button" id="release">Let them go</button>
+        </div>
+      </form>
+    </div>
+  </section>
+
+  <section class="ch" id="c5" data-tone="cream">
+    <div class="card">
+      <p class="stamp"><b>T +5 min</b><span>The roost</span></p>
+      <h2>Then everyone goes down at once.</h2>
+      <p class="prose">With the light nearly gone, the flock pours into the reeds in a minute or two. They spend the night packed together for warmth, chattering until it is fully dark. On the Danish marshes this hour has its own name, sort sol, the black sun, after flocks big enough to blot out the sunset.</p>
+      <p class="readout" id="roostOut" aria-live="polite">The flock is still in the air.</p>
+      <div class="row"><button class="btn" type="button" id="again">Wake them and start over</button></div>
+    </div>
+  </section>
+
+  <footer class="colophon" data-tone="cream">
+    <p class="stamp"><b>T +12 min</b><span>Dark</span></p>
+    <div class="sources">
+      <span>C. W. Reynolds, <i>Flocks, herds and schools: a distributed behavioral model.</i> SIGGRAPH, 1987.</span>
+      <span>M. Ballerini et al., <i>Interaction ruling animal collective behavior depends on topological rather than metric distance.</i> PNAS, 2008.</span>
+      <span>A. Attanasi et al., <i>Information transfer and behavioural inertia in starling flocks.</i> Nature Physics, 2014.</span>
+      <span>The flock on this page is a live simulation of up to <span class="js-n">6,000</span> birds running in your browser. Each one follows its seven nearest neighbours and nothing else tells it where to go.</span>
+    </div>
+  </footer>
+
+</main>
+
+<div class="hud">
+  <p class="hud-stats"><span class="n" id="hN">6,000</span> starlings<span class="dot"></span>order <span class="n" id="hO">0.95</span><span class="dot"></span><span class="n" id="hV">21.0</span> m/s</p>
+  <p class="hud-hint" id="hHint">Move through the flock. You are the falcon.</p>
+</div>
+
+<script>
+(() => {
+'use strict';
+
+/* ------------------------------------------------------------------ helpers */
+const $ = (s) => document.querySelector(s);
+const $$ = (s) => Array.from(document.querySelectorAll(s));
+const clamp = (x, a, b) => (x < a ? a : x > b ? b : x);
+const lerp = (a, b, t) => a + (b - a) * t;
+const sstep = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+const hex = (h) => [parseInt(h.slice(1, 3), 16) / 255, parseInt(h.slice(3, 5), 16) / 255, parseInt(h.slice(5, 7), 16) / 255];
+const nf = new Intl.NumberFormat('en-US');
+const REDUCED = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const COARSE = matchMedia('(pointer: coarse)').matches;
+let seed = 1014;
+const rand = () => { seed = (seed + 0x6D2B79F5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+
+const canvas = $('#sky');
+const story = $('#story');
+const sections = $$('.ch');
+const railLinks = $$('.rail a');
+
+if (COARSE) $$('.js-touch').forEach((el) => { el.textContent = el.dataset.touch; });
+
+/* ------------------------------------------------------------------ sky palettes, one per chapter, then night */
+const PAL = [
+  { zen: '#8fa4be', mid: '#cdc8d4', hor: '#f4dcc1', glow: '#ffe3b8', lit: '#fff1df', dark: '#9d9db3', ga: .70, stars: 0 },
+  { zen: '#7584a8', mid: '#bba8c1', hor: '#f3c29d', glow: '#ffd09d', lit: '#ffe2c8', dark: '#8a84a3', ga: .80, stars: 0 },
+  { zen: '#4b5583', mid: '#a7849f', hor: '#ee9f7e', glow: '#ffb07c', lit: '#f9bb98', dark: '#6e5d86', ga: .90, stars: .05 },
+  { zen: '#30355f', mid: '#86648a', hor: '#e2806a', glow: '#ff9364', lit: '#ee9a7e', dark: '#544468', ga: 1.0, stars: .25 },
+  { zen: '#22264b', mid: '#634d78', hor: '#d06d5d', glow: '#ff8858', lit: '#dc8570', dark: '#3f3458', ga: 1.0, stars: .5 },
+  { zen: '#14172f', mid: '#3a2f55', hor: '#a8524c', glow: '#f37a4c', lit: '#b86560', dark: '#2a2442', ga: .95, stars: .8 },
+  { zen: '#080a17', mid: '#15142b', hor: '#3f2639', glow: '#7a3a36', lit: '#4a2c3c', dark: '#121124', ga: .45, stars: 1 },
+].map((p) => ({ zen: hex(p.zen), mid: hex(p.mid), hor: hex(p.hor), glow: hex(p.glow), lit: hex(p.lit), dark: hex(p.dark), ga: p.ga, stars: p.stars }));
+const INK = hex('#121019');
+const CREAM = hex('#f6eee3');
+const SKY = { zen: [0, 0, 0], mid: [0, 0, 0], hor: [0, 0, 0], glow: [0, 0, 0], lit: [0, 0, 0], dark: [0, 0, 0], ga: 0, stars: 0 };
+function mixPalette(d) {
+  const i = clamp(Math.floor(d), 0, PAL.length - 2), f = clamp(d - i, 0, 1);
+  const a = PAL[i], b = PAL[i + 1];
+  for (const k of ['zen', 'mid', 'hor', 'glow', 'lit', 'dark']) for (let c = 0; c < 3; c++) SKY[k][c] = lerp(a[k][c], b[k][c], f);
+  SKY.ga = lerp(a.ga, b.ga, f); SKY.stars = lerp(a.stars, b.stars, f);
+}
+
+/* ------------------------------------------------------------------ camera: low on the marsh, tilted up so the horizon sits where it is painted */
+const cam = { tanH: Math.tan(20 * Math.PI / 180), aspect: 1, horizon: .8, f: [0, 0, -1], u: [0, 1, 0], r: [1, 0, 0], eye: [0, 0, 0], vp: new Float32Array(16) };
+function mul4(o, a, b) {
+  for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) {
+    let s = 0; for (let k = 0; k < 4; k++) s += a[k * 4 + r] * b[c * 4 + k]; o[c * 4 + r] = s;
+  }
+}
+function setCamera(w, h) {
+  cam.aspect = w / h;
+  cam.horizon = w < 760 ? .85 : .8;
+  const p = Math.atan((2 * cam.horizon - 1) * cam.tanH);
+  cam.f = [0, Math.sin(p), -Math.cos(p)];
+  cam.u = [0, Math.cos(p), Math.sin(p)];
+  const r = cam.r, u = cam.u, f = cam.f;
+  const V = [r[0], u[0], -f[0], 0, r[1], u[1], -f[1], 0, r[2], u[2], -f[2], 0, 0, 0, 0, 1];
+  const n = 1, fa = 4000, sy = 1 / cam.tanH, sx = sy / cam.aspect;
+  const P = [sx, 0, 0, 0, 0, sy, 0, 0, 0, 0, (fa + n) / (n - fa), -1, 0, 0, 2 * fa * n / (n - fa), 0];
+  mul4(cam.vp, P, V);
+}
+function unproject(sx, sy, d, out) {
+  const nx = (sx * 2 - 1) * cam.tanH * cam.aspect * d, ny = (1 - sy * 2) * cam.tanH * d;
+  out = out || [0, 0, 0];
+  out[0] = cam.f[0] * d + nx;
+  out[1] = cam.f[1] * d + cam.u[1] * ny;
+  out[2] = cam.f[2] * d + cam.u[2] * ny;
+  return out;
+}
+
+/* ------------------------------------------------------------------ the flock */
+const SMALL = COARSE || Math.min(innerWidth, innerHeight) < 620;
+const MAXN = SMALL ? 2600 : 6000;
+let N = MAXN;
+const K = 7;
+const FLY = 0, LANDED = 1, WAITING = 2;
+const FREE = 0, WORD = 1, ROOST = 2;
+const EXC_DUR = .42, EXC_REF = 1.5, EXC_LAT = .034;
+
+const px = new Float32Array(MAXN), py = new Float32Array(MAXN), pz = new Float32Array(MAXN);
+const vx = new Float32Array(MAXN), vy = new Float32Array(MAXN), vz = new Float32Array(MAXN);
+const sx = new Float32Array(MAXN), sy = new Float32Array(MAXN), sd = new Float32Array(MAXN);
+const phase = new Float32Array(MAXN), bank = new Float32Array(MAXN), lat = new Float32Array(MAXN);
+const seedA = new Float32Array(MAXN), roamG = new Float32Array(MAXN), speedM = new Float32Array(MAXN), flapR = new Float32Array(MAXN);
+const exc = new Float32Array(MAXN).fill(-1e4), excDir = new Int8Array(MAXN), excWave = new Int32Array(MAXN);
+const state = new Uint8Array(MAXN), delay = new Float32Array(MAXN), wakeAt = new Float32Array(MAXN);
+const tx = new Float32Array(MAXN), ty = new Float32Array(MAXN), tz = new Float32Array(MAXN);
+const rx = new Float32Array(MAXN), ry = new Float32Array(MAXN), rz = new Float32Array(MAXN);
+const nbr = new Int32Array(MAXN * K), nc = new Uint8Array(MAXN);
+const INST = 11;
+const inst = new Float32Array((MAXN + 1) * INST);
+
+const CELL = 3.6, INV_CELL = 1 / CELL;
+let frameNo = 0;
+const TS = 1 << 15, TMASK = TS - 1;
+const cellCount = new Int32Array(TS), cellStart = new Int32Array(TS + 1), cellFill = new Int32Array(TS);
+const sorted = new Int32Array(MAXN), keyOf = new Int32Array(MAXN);
+const cix = new Int32Array(MAXN), ciy = new Int32Array(MAXN), ciz = new Int32Array(MAXN);
+const bestD = new Float32Array(K), bestJ = new Int32Array(K);
+const hk = (x, y, z) => (Math.imul(x, 73856093) ^ Math.imul(y, 19349663) ^ Math.imul(z, 83492791)) & TMASK;
+
+const BASE = { kSep: 38, kAli: 2.1, kCoh: 1.3, rSep: 2.3, rSearch: 3.6, v0: 21, vMin: 14, vMax: 30, aMax: 30, kRoam: .08, roamMax: 14 };
+const S = { sep: 1, ali: 1, coh: 1 };          // live rule weights, eased
+const goalS = { sep: 1, ali: 1, coh: 1 };       // what the sliders ask for
+
+const W = {
+  t: 0, mode: FREE, chapter: 0, dusk: 0,
+  stage: [.1, .9, .06, .5], target: [0, 60, -300], target2: [0, 60, -300], tScreen: [.5, .3], swirl: 0,
+  wordT0: 0, roostT0: 0, roostC: [0, 0, -300],
+  stats: { order: 0, speed: 0, rush: 0, excited: 0, landed: 0, cx: .5, cy: .4 },
+  showAll: false,
+};
+const wave = { id: 0, t0: 0, last: 0, count: 0, hit: -1, userT: -99, autoT: -99 };
+
+function initFlock() {
+  const c = W.target;
+  for (let i = 0; i < MAXN; i++) {
+    let a, b, d;
+    do { a = rand() * 2 - 1; b = rand() * 2 - 1; d = rand() * 2 - 1; } while (a * a + b * b + d * d > 1);
+    px[i] = c[0] + a * 70; py[i] = c[1] + b * 18 + a * 10; pz[i] = c[2] + d * 34;
+    const h = .25 * (rand() - .5);
+    vx[i] = Math.cos(h) * BASE.v0; vz[i] = Math.sin(h) * BASE.v0; vy[i] = (rand() - .5) * 2;
+    seedA[i] = rand(); roamG[i] = .55 + rand() * .9; speedM[i] = .9 + rand() * .2; flapR[i] = .55 + rand() * .7;
+    phase[i] = rand() * 6.283; state[i] = FLY;
+  }
+}
+
+function buildGrid() {
+  cellCount.fill(0);
+  for (let i = 0; i < N; i++) {
+    if (state[i] !== FLY) { keyOf[i] = -1; continue; }
+    const cx = Math.floor(px[i] * INV_CELL), cy = Math.floor(py[i] * INV_CELL), cz = Math.floor(pz[i] * INV_CELL);
+    cix[i] = cx; ciy[i] = cy; ciz[i] = cz;
+    const k = hk(cx, cy, cz); keyOf[i] = k; cellCount[k]++;
+  }
+  let acc = 0;
+  for (let k = 0; k < TS; k++) { cellStart[k] = acc; cellFill[k] = acc; acc += cellCount[k]; }
+  cellStart[TS] = acc;
+  for (let i = 0; i < N; i++) { const k = keyOf[i]; if (k >= 0) sorted[cellFill[k]++] = i; }
+}
+
+function launch(i, t) {
+  state[i] = FLY;
+  px[i] = rx[i]; py[i] = ry[i]; pz[i] = rz[i];
+  vx[i] = (rand() - .5) * 18; vy[i] = 13 + rand() * 9; vz[i] = (rand() - .5) * 10;
+  exc[i] = -1e4;
+}
+
+function step(dt) {
+  W.t += dt;
+  const t = W.t;
+  buildGrid();
+  const mode = W.mode;
+  frameNo++;
+  const kSep = BASE.kSep * S.sep, kAli = BASE.kAli * S.ali, kCoh = BASE.kCoh * S.coh;
+  const rSep = BASE.rSep, rSep2 = rSep * rSep, rS2 = BASE.rSearch * BASE.rSearch;
+  const Ax = W.target[0], Ay = W.target[1], Az = W.target[2];
+  const Bx = W.target2[0], By = W.target2[1], Bz = W.target2[2];
+  const swirl = W.swirl;
+  const st = W.stage;
+  const bx0 = st[0] + .02, bx1 = st[1] - .02, by0 = st[2], by1 = st[3];
+  const u1 = cam.u[1], u2 = cam.u[2], f1 = cam.f[1], f2 = cam.f[2];
+  const tH = cam.tanH, tHA = cam.tanH * cam.aspect;
+  const sink0 = cam.horizon + .035, sink1 = cam.horizon + .1;
+  const fOn = F.on, fdx = F.dir[0], fdy = F.dir[1], fdz = F.dir[2], fR = F.R, fDist = F.dist, fWave = F.strike ? wave.id : 0;
+  const rc = W.roostC;
+  let svx = 0, svy = 0, svz = 0, sSpeed = 0, sLat = 0, nFly = 0, nExc = 0, nLanded = 0, sumSx = 0, sumSy = 0;
+
+  for (let i = 0; i < N; i++) {
+    const o = i * INST;
+    let s0 = state[i];
+    if (s0 === WAITING && t >= wakeAt[i]) { launch(i, t); s0 = FLY; }
+    if (s0 !== FLY) {
+      inst[o + 3] = 0; inst[o + 9] = 9;
+      if (s0 === LANDED) nLanded++;
+      continue;
+    }
+    const x = px[i], y = py[i], z = pz[i];
+    let ux = vx[i], uy = vy[i], uz = vz[i];
+
+    /* find the seven nearest neighbours; half the flock refreshes its list each step */
+    if (((i + frameNo) & 1) === 0 || nc[i] === 0) {
+      let cnt = 0, scanned = 0;
+      const cx = cix[i], cy = ciy[i], cz = ciz[i];
+      scan: for (let dz = -1; dz <= 1; dz++) for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+        const key = hk(cx + dx, cy + dy, cz + dz);
+        for (let s = cellStart[key], e = cellStart[key + 1]; s < e; s++) {
+          const j = sorted[s];
+          if (j === i) continue;
+          const ddx = px[j] - x, ddy = py[j] - y, ddz = pz[j] - z;
+          const d2 = ddx * ddx + ddy * ddy + ddz * ddz;
+          if (d2 > rS2) continue;
+          if (cnt < K || d2 < bestD[cnt - 1]) {
+            let dup = false;
+            for (let q = 0; q < cnt; q++) if (bestJ[q] === j) { dup = true; break; }
+            if (!dup) {
+              let q; if (cnt < K) q = cnt++; else q = K - 1;
+              while (q > 0 && bestD[q - 1] > d2) { bestD[q] = bestD[q - 1]; bestJ[q] = bestJ[q - 1]; q--; }
+              bestD[q] = d2; bestJ[q] = j;
+            }
+          }
+          if (++scanned > 110) break scan;
+        }
+      }
+      if (cnt < K) {
+        /* thin patch: look one ring of cells further out, the way a real bird keeps its seven */
+        const rF2 = 4 * CELL * CELL;
+        for (let dz = -2; dz <= 2; dz++) for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) {
+          if (dx > -2 && dx < 2 && dy > -2 && dy < 2 && dz > -2 && dz < 2) continue;
+          const key = hk(cx + dx, cy + dy, cz + dz);
+          for (let s = cellStart[key], e = cellStart[key + 1]; s < e; s++) {
+            const j = sorted[s];
+            if (j === i) continue;
+            const ddx = px[j] - x, ddy = py[j] - y, ddz = pz[j] - z;
+            const d2 = ddx * ddx + ddy * ddy + ddz * ddz;
+            if (d2 > rF2 || (cnt === K && d2 >= bestD[K - 1])) continue;
+            let dup = false;
+            for (let q = 0; q < cnt; q++) if (bestJ[q] === j) { dup = true; break; }
+            if (dup) continue;
+            let q; if (cnt < K) q = cnt++; else q = K - 1;
+            while (q > 0 && bestD[q - 1] > d2) { bestD[q] = bestD[q - 1]; bestJ[q] = bestJ[q - 1]; q--; }
+            bestD[q] = d2; bestJ[q] = j;
+          }
+        }
+      }
+      nc[i] = cnt;
+      for (let q = 0; q < cnt; q++) nbr[i * K + q] = bestJ[q];
+    }
+    const cnt = nc[i], nb = i * K;
+
+    /* separation, alignment and cohesion, all from those seven */
+    let sepX = 0, sepY = 0, sepZ = 0, avx = 0, avy = 0, avz = 0, mx = 0, my = 0, mz = 0, live = 0;
+    for (let q = 0; q < cnt; q++) {
+      const j = nbr[nb + q];
+      if (state[j] !== FLY) continue;
+      const ddx = px[j] - x, ddy = py[j] - y, ddz = pz[j] - z;
+      const d2 = ddx * ddx + ddy * ddy + ddz * ddz;
+      if (d2 < rSep2 && d2 > 1e-6) {
+        const d = Math.sqrt(d2), w = (1 - d / rSep) / d;
+        sepX -= ddx * w; sepY -= ddy * w; sepZ -= ddz * w;
+      }
+      avx += vx[j]; avy += vy[j]; avz += vz[j]; mx += ddx; my += ddy; mz += ddz; live++;
+    }
+
+    /* the shiver: an excitable wave passed along the neighbour graph */
+    let e = t - exc[i];
+    if (e > EXC_DUR + EXC_REF) {
+      for (let q = 0; q < cnt; q++) {
+        const j = nbr[nb + q], ej = t - exc[j];
+        if (ej > EXC_LAT && ej < EXC_DUR) {
+          exc[i] = t; excDir[i] = excDir[j]; excWave[i] = excWave[j]; e = 0;
+          if (excWave[i] === wave.id && wave.id > 0) { wave.count++; wave.last = t; }
+          break;
+        }
+      }
+    }
+    const env = e >= 0 && e < EXC_DUR ? Math.sin(Math.PI * e / EXC_DUR) : 0;
+    if (env > 0) nExc++;
+
+    let ax = 0, ay = 0, az = 0;
+    const hl = Math.sqrt(ux * ux + uz * uz) + 1e-6;
+    const rxv = -uz / hl, rzv = ux / hl;       // the bird's right, in the horizontal plane
+
+    const seekWord = mode === WORD && t >= W.wordT0 + delay[i];
+    const seekRoost = mode === ROOST && t >= W.roostT0 + delay[i];
+
+    if (seekWord) {
+      const om = 1.5 + seedA[i] * 1.3, ph = seedA[i] * 40 + t * om;
+      const gx = tx[i] + Math.cos(ph) * 1.1 - x, gy = ty[i] + Math.sin(ph) * .8 - y, gz = tz[i] + Math.sin(ph * .7) * 1.2 - z;
+      const d = Math.sqrt(gx * gx + gy * gy + gz * gz) + 1e-6;
+      const want = Math.min(38, d * 2.1);
+      ax = (gx / d * want - ux) * 3.6 + sepX * kSep * .08;
+      ay = (gy / d * want - uy) * 3.6 + sepY * kSep * .08;
+      az = (gz / d * want - uz) * 3.6 + sepZ * kSep * .08;
+    } else if (seekRoost) {
+      const gx = rx[i] - x, gy = ry[i] - y, gz = rz[i] - z;
+      const d = Math.sqrt(gx * gx + gy * gy + gz * gz) + 1e-6;
+      const want = Math.min(36, 12 + d * .55);
+      const ox = x - rc[0], oz = z - rc[2], ol = Math.sqrt(ox * ox + oz * oz) + 1e-6;
+      const sw = 13 * clamp(d / 70, 0, 1);
+      ax = (gx / d * want - oz / ol * sw - ux) * 2.4 + sepX * kSep * .2;
+      ay = (gy / d * want - uy) * 2.4;
+      az = (gz / d * want + ox / ol * sw - uz) * 2.4 + sepZ * kSep * .2;
+    } else {
+      if (live > 0) {
+        const inv = 1 / live;
+        ax += (avx * inv - ux) * kAli + mx * inv * kCoh;
+        ay += (avy * inv - uy) * kAli + my * inv * kCoh;
+        az += (avz * inv - uz) * kAli + mz * inv * kCoh;
+      }
+
+      /* roam: each bird leans toward its own blend of two drifting points, so the flock stretches and folds between them */
+      const a = seedA[i], g = roamG[i] * BASE.kRoam;
+      const qx = Ax + (Bx - Ax) * a, qy = Ay + (By - Ay) * a, qz = Az + (Bz - Az) * a;
+      let gx = (qx - x) * g, gy = (qy - y) * g * 1.4, gz = (qz - z) * g * .7;
+      const gm = Math.sqrt(gx * gx + gy * gy + gz * gz);
+      if (gm > BASE.roamMax) { const k = BASE.roamMax / gm; gx *= k; gy *= k; gz *= k; }
+      ax += gx; ay += gy; az += gz;
+      /* a slow swirl in the picture plane that changes direction now and then */
+      const ox = x - qx, oy = y - qy, ol = Math.sqrt(ox * ox + oy * oy) + 6;
+      ax -= oy / ol * swirl; ay += ox / ol * swirl;
+
+      /* soft walls around the stage */
+      const sxi = sx[i], syi = sy[i], sdi = sd[i];
+      if (sxi < bx0) ax += (bx0 - sxi) * 900; else if (sxi > bx1) ax -= (sxi - bx1) * 900;
+      if (syi < by0) ay -= (by0 - syi) * 420; else if (syi > by1) ay += (syi - by1) * 480;
+      if (sdi < 190) az -= (190 - sdi) * .6; else if (sdi > 520) az += (sdi - 520) * .6;
+
+      ay -= uy * .25;                                 // starlings prefer level flight
+      const sp = Math.sqrt(ux * ux + uy * uy + uz * uz) + 1e-6;
+      const ds = (BASE.v0 * speedM[i] - sp) * 1.1;
+      ax += ux / sp * ds; ay += uy / sp * ds; az += uz / sp * ds;
+    }
+
+    /* the falcon */
+    if (fOn) {
+      const along = x * fdx + y * fdy + z * fdz;
+      if (along > 0) {
+        const ox = x - fdx * along, oy = y - fdy * along, oz = z - fdz * along;
+        const d2 = ox * ox + oy * oy + oz * oz, R = fR * along / fDist;
+        if (d2 < R * R) {
+          const d = Math.sqrt(d2) + 1e-3, k = 1 - d / R, s = 150 * k * k / d;
+          ax += ox * s; ay += oy * s * .7; az += oz * s;
+          if (d < R * .55 && t - exc[i] > EXC_DUR + EXC_REF) {
+            exc[i] = t; excDir[i] = ox * rxv + oz * rzv > 0 ? 1 : -1; excWave[i] = fWave;
+            if (fWave) { wave.count++; wave.last = t; }
+          }
+        }
+      }
+    }
+    if (env > 0) {
+      const k = excDir[i] * 34 * env;
+      ax += rxv * k; az += rzv * k; ay -= 7 * env;
+    }
+
+    /* integrate */
+    const am = Math.sqrt(ax * ax + ay * ay + az * az), aMax = seekWord || seekRoost ? 90 : BASE.aMax * (1 + env);
+    if (am > aMax) { const k = aMax / am; ax *= k; ay *= k; az *= k; }
+    if (!seekWord && !seekRoost) {
+      let qx = sepX * kSep, qy = sepY * kSep, qz = sepZ * kSep;
+      const qm = Math.sqrt(qx * qx + qy * qy + qz * qz);
+      if (qm > 45) { const k = 45 / qm; qx *= k; qy *= k; qz *= k; }
+      ax += qx; ay += qy; az += qz;
+    }
+    ux += ax * dt; uy += ay * dt; uz += az * dt;
+    let sp = Math.sqrt(ux * ux + uy * uy + uz * uz) + 1e-6;
+    const vMax = seekWord || seekRoost ? 40 : BASE.vMax * (1 + env * .4);
+    const vMin = seekWord ? 0 : seekRoost ? 10 : BASE.vMin;
+    if (sp > vMax) { const k = vMax / sp; ux *= k; uy *= k; uz *= k; sp = vMax; }
+    else if (sp < vMin) { const k = vMin / sp; ux *= k; uy *= k; uz *= k; sp = vMin; }
+    vx[i] = ux; vy[i] = uy; vz[i] = uz;
+    const nx = x + ux * dt, ny = y + uy * dt, nz = z + uz * dt;
+    px[i] = nx; py[i] = ny; pz[i] = nz;
+
+    /* where it lands on screen */
+    const vzc = ny * f1 + nz * f2, vyc = ny * u1 + nz * u2;
+    const sxi = .5 + .5 * nx / (vzc * tHA), syi = .5 - .5 * vyc / (vzc * tH);
+    sx[i] = sxi; sy[i] = syi; sd[i] = vzc;
+
+    /* sinking into the reeds */
+    let size = 1 - sstep(sink0, sink1, syi);
+    if (mode === ROOST && syi > sink1) { state[i] = LANDED; size = 0; nLanded++; }
+
+    /* banking and wingbeats */
+    const la = ax * rxv + az * rzv;
+    lat[i] = la;
+    const bt = clamp(la * .045, -1.0, 1.0) + excDir[i] * env * 1.15;
+    bank[i] += (bt - bank[i]) * Math.min(1, dt * 7);
+    const gate = seekWord ? 1 : sstep(-.35, .25, Math.sin(t * flapR[i] + seedA[i] * 6.283));
+    phase[i] += dt * (60 + 22 * env + seedA[i] * 8);
+    const wing = gate * Math.sin(phase[i]) * (.72 + env * .5) + (1 - gate) * .16;
+
+    inst[o] = nx; inst[o + 1] = ny; inst[o + 2] = nz; inst[o + 3] = size;
+    inst[o + 4] = ux; inst[o + 5] = uy; inst[o + 6] = uz;
+    inst[o + 7] = wing; inst[o + 8] = bank[i]; inst[o + 9] = 0; inst[o + 10] = env * .85;
+
+    svx += ux / sp; svy += uy / sp; svz += uz / sp; sSpeed += sp; sLat += Math.abs(la); nFly++; sumSx += sxi; sumSy += syi;
+  }
+
+  const ss = W.stats;
+  ss.order = nFly ? Math.sqrt(svx * svx + svy * svy + svz * svz) / nFly : 0;
+  ss.speed = nFly ? sSpeed / nFly : 0;
+  ss.rush = nFly ? clamp((sLat / nFly - 2) / 9 + nExc / nFly * 2.5, 0, 1) : 0;
+  ss.excited = nExc; ss.landed = nLanded; ss.flying = nFly;
+  ss.cx = nFly ? sumSx / nFly : .5;
+  ss.cy = nFly ? sumSy / nFly : .4;
+}
+
+/* ------------------------------------------------------------------ the falcon */
+const P = { x: .7, y: .3, last: -1e9, inside: false, touch: false };
+const F = { sx: .7, sy: .3, pos: [0, 0, -240], vel: [6, 0, 0], dir: [0, 0, -1], dist: 240, R: 19, depth: 235, presence: 0, phase: 0, on: false, strike: null, bank: 0 };
+const tmp3 = [0, 0, 0];
+function updateFalcon(dt, now) {
+  const ch = W.chapter;
+  const follow = (ch === 0 || ch === 1) && now - P.last < 2600 && P.inside;
+  let impact = false;
+  if (F.strike) {
+    const s = F.strike, el = W.t - s.t0;
+    if (el < s.dur) {
+      const u = el / s.dur, e = u * u;
+      F.sx = lerp(s.from[0], s.to[0], e); F.sy = lerp(s.from[1], s.to[1], e);
+    } else {
+      if (!s.hit) { s.hit = true; strikeImpact(); }
+      const u = clamp((el - s.dur) / .7, 0, 1), e = 1 - (1 - u) * (1 - u);
+      F.sx = lerp(s.to[0], s.exit[0], e); F.sy = lerp(s.to[1], s.exit[1], e);
+      impact = el - s.dur < .35;
+      if (u >= 1) F.strike = null;
+    }
+    F.presence = Math.min(1, F.presence + dt * 6);
+  } else {
+    const k = 1 - Math.exp(-dt * 8);
+    F.sx += (P.x - F.sx) * k; F.sy += (P.y - F.sy) * k;
+    F.presence = clamp(F.presence + (follow ? dt * 3 : -dt * 2), 0, 1);
+  }
+  const pos = unproject(F.sx, F.sy, F.depth, tmp3);
+  const id = dt > 0 ? 1 / dt : 0;
+  const nvx = (pos[0] - F.pos[0]) * id, nvy = (pos[1] - F.pos[1]) * id, nvz = (pos[2] - F.pos[2]) * id;
+  const kv = 1 - Math.exp(-dt * 6);
+  F.vel[0] += (nvx - F.vel[0]) * kv; F.vel[1] += (nvy - F.vel[1]) * kv; F.vel[2] += (nvz - F.vel[2]) * kv;
+  let sp = Math.hypot(F.vel[0], F.vel[1], F.vel[2]);
+  const hv = [F.vel[0], F.vel[1], F.vel[2]];
+  if (sp < 5) { const k = sp > .01 ? 5 / sp : 0; if (k) { hv[0] *= k; hv[1] *= k; hv[2] *= k; } else { hv[0] = 5; } }
+  F.pos[0] = pos[0]; F.pos[1] = pos[1]; F.pos[2] = pos[2];
+  F.dist = Math.hypot(pos[0], pos[1], pos[2]);
+  F.dir[0] = pos[0] / F.dist; F.dir[1] = pos[1] / F.dist; F.dir[2] = pos[2] / F.dist;
+  F.on = F.strike ? impact : F.presence > .5;
+  F.phase += dt * (sp > 25 ? 14 : 30);
+  const wing = sp > 40 ? .05 : Math.sin(F.phase) * .55 + .1;
+  F.bank += (clamp(-F.vel[1] * .01, -.6, .6) - F.bank) * Math.min(1, dt * 4);
+  const o = N * INST, size = F.presence;
+  inst[o] = pos[0]; inst[o + 1] = pos[1]; inst[o + 2] = pos[2]; inst[o + 3] = size;
+  inst[o + 4] = hv[0]; inst[o + 5] = hv[1]; inst[o + 6] = hv[2];
+  inst[o + 7] = wing; inst[o + 8] = F.bank; inst[o + 9] = size > .01 ? 5 : 9; inst[o + 10] = 0;
+}
+
+function strike(x, y) {
+  if (F.strike) return;
+  const dir = x < .62 ? 1 : -1;
+  F.strike = { t0: W.t, dur: .55, from: [x + .32 * dir, -.12], to: [x, y], exit: [x - .3 * dir, Math.min(1.15, y + .5)], hit: false };
+  F.sx = x + .32 * dir; F.sy = -.12;
+  F.pos = unproject(F.sx, F.sy, F.depth);
+  Sound.swoosh();
+}
+const rings = [];
+function strikeImpact() {
+  const s = F.strike, vw = innerWidth, vh = innerHeight;
+  const ix = s.to[0] * vw, iy = s.to[1] * vh, r2 = 46 * 46;
+  wave.id++; wave.t0 = W.t; wave.last = W.t; wave.count = 0;
+  /* only the birds right in the falcon's path react to it; the rest learn from their neighbours */
+  const near = [];
+  for (let i = 0; i < N; i++) {
+    if (state[i] !== FLY) continue;
+    const dx = sx[i] * vw - ix, dy = sy[i] * vh - iy, d2 = dx * dx + dy * dy;
+    if (d2 < r2) near.push([d2, i, dx]);
+  }
+  near.sort((a, b) => a[0] - b[0]);
+  let hit = 0;
+  for (let k = 0; k < Math.min(40, near.length); k++) {
+    const i = near[k][1], dx = near[k][2];
+    const hl = Math.hypot(vx[i], vz[i]) + 1e-6, rxw = -vz[i] / hl;
+    exc[i] = W.t; excDir[i] = rxw * dx >= 0 ? 1 : -1; excWave[i] = wave.id; hit++;
+  }
+  wave.count = hit; wave.hit = hit;
+  rings.push({ p: unproject(s.to[0], s.to[1], 300), t0: W.t });
+}
+
+/* ------------------------------------------------------------------ chapter behaviours */
+let colEdge = .46;
+function measureColumn() {
+  const card = document.querySelector('.card');
+  const r = card ? card.getBoundingClientRect() : null;
+  colEdge = r && r.width ? clamp((r.right + 56) / innerWidth, .36, .6) : .46;
+}
+function stageFor(ch) {
+  const H = cam.horizon;
+  if (innerWidth < 760) {
+    if (ch === 0) return [.05, .95, .1, .4];
+    return [.06, .94, .5, H - .07];
+  }
+  const x0 = colEdge, x1 = 1 - 110 / innerWidth;
+  switch (ch) {
+    case 0: return [.08, .9, .08, .48];
+    case 1: return [x0, x1, .15, H - .12];
+    case 2: return [x0, x1, .17, H - .1];
+    case 3: return [x0, x1, .22, H - .08];
+    case 4: return [x0 - .02, .92, .4, H - .05];
+    default: return [x0, x1, .3, H - .1];
+  }
+}
+function updateStage(dt) {
+  const goal = stageFor(W.chapter), k = 1 - Math.exp(-dt * .8);
+  for (let q = 0; q < 4; q++) W.stage[q] += (goal[q] - W.stage[q]) * k;
+  const [x0, x1, y0, y1] = W.stage, t = W.t * (REDUCED ? .5 : 1);
+  const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, hw = (x1 - x0) / 2, hh = (y1 - y0) / 2;
+  const a = cx + hw * .5 * (.72 * Math.sin(t * .115) + .28 * Math.sin(t * .31 + 1.3));
+  const b = cy + hh * .5 * Math.sin(t * .17 + .6);
+  W.tScreen[0] = a; W.tScreen[1] = b;
+  unproject(a, b, 300 + 50 * Math.sin(t * .083 + 2), W.target);
+  /* the second point wanders off and comes back, so the flock stretches into ribbons and gathers again */
+  const spread = .5 + .5 * Math.sin(t * .061 + 1.1);
+  const a2 = cx + hw * .55 * Math.sin(t * .097 + 2.2 + .8 * Math.sin(t * .043));
+  const b2 = cy + hh * .45 * Math.sin(t * .137 + 2.6);
+  unproject(lerp(a, a2, spread), lerp(b, b2, spread), 300 + 50 * Math.sin(t * .071 + .3), W.target2);
+  W.swirl = 5.5 * Math.sin(t * .09 + .4);
+}
+
+const wordCanvas = document.createElement('canvas');
+const wordCtx = wordCanvas.getContext('2d', { willReadFrequently: true });
+let lastWord = '';
+function writeWord(text) {
+  text = (text || '').trim().slice(0, 12);
+  if (!text) { releaseWord(); return; }
+  lastWord = text;
+  const CW = 1600, CH = 520;
+  wordCanvas.width = CW; wordCanvas.height = CH;
+  const g = wordCtx;
+  g.clearRect(0, 0, CW, CH);
+  let fs = 380;
+  const font = (s) => `italic 600 ${s}px "Bodoni Moda", "Bodoni 72", Didot, serif`;
+  g.font = font(fs);
+  const mw = g.measureText(text).width || 1;
+  fs = Math.min(380, fs * CW * .92 / mw);
+  g.font = font(fs);
+  g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#000';
+  g.fillText(text, CW / 2, CH / 2);
+  const data = g.getImageData(0, 0, CW, CH).data;
+  const pts = [];
+  let minX = 1e9, maxX = -1e9, minY = 1e9, maxY = -1e9;
+  for (let y = 0; y < CH; y += 2) for (let x = 0; x < CW; x += 2) {
+    if (data[(y * CW + x) * 4 + 3] > 140) { pts.push(x, y); if (x < minX) minX = x; if (x > maxX) maxX = x; if (y < minY) minY = y; if (y > maxY) maxY = y; }
+  }
+  if (!pts.length) return;
+  const vw = innerWidth, vh = innerHeight, st = stageFor(4);
+  const sw = (st[1] - st[0]) * vw, sh = (st[3] - st[2]) * vh;
+  const bw = maxX - minX + 2, bh = maxY - minY + 2;
+  const sc = Math.min(sw * .96 / bw, sh * .92 / bh);
+  const cxp = (st[0] + st[1]) / 2 * vw, cyp = (st[2] + st[3]) / 2 * vh;
+  const mx = (minX + maxX) / 2, my = (minY + maxY) / 2;
+  const n = N, np = pts.length / 2;
+  const T = new Float32Array(n * 4);
+  for (let k = 0; k < n; k++) {
+    const q = Math.floor(rand() * np) * 2;
+    const ux = (pts[q] + rand() * 2 - mx) * sc + cxp, uy = (pts[q + 1] + rand() * 2 - my) * sc + cyp;
+    const w = unproject(ux / vw, uy / vh, 300 + (rand() - .5) * 24);
+    T[k * 4] = w[0]; T[k * 4 + 1] = w[1]; T[k * 4 + 2] = w[2]; T[k * 4 + 3] = ux;
+  }
+  const ti = Array.from({ length: n }, (_, k) => k).sort((a, b) => T[a * 4 + 3] - T[b * 4 + 3]);
+  const bi = Array.from({ length: n }, (_, k) => k).sort((a, b) => sx[a] - sx[b]);
+  for (let k = 0; k < n; k++) {
+    const i = bi[k], j = ti[k];
+    tx[i] = T[j * 4]; ty[i] = T[j * 4 + 1]; tz[i] = T[j * 4 + 2];
+    delay[i] = (k / n) * 1.4 + rand() * .3;
+  }
+  W.mode = WORD; W.wordT0 = W.t;
+}
+function releaseWord() { if (W.mode === WORD) W.mode = FREE; }
+
+function startRoost() {
+  const st = stageFor(5), cx = (st[0] + st[1]) / 2, H = cam.horizon;
+  const spread = innerWidth < 760 ? .7 : .38;
+  unproject(cx, H - .12, 300, W.roostC);
+  const order = [];
+  for (let i = 0; i < N; i++) {
+    const s = clamp(cx + (rand() - .5) * spread, .04, .96);
+    const w = unproject(s, H + .19, 250 + rand() * 90);
+    rx[i] = w[0]; ry[i] = w[1]; rz[i] = w[2];
+    order.push(i);
+  }
+  order.sort((a, b) => Math.abs(sx[a] - cx) + (1 - sy[a]) * .3 - Math.abs(sx[b] - cx) - (1 - sy[b]) * .3);
+  for (let k = 0; k < order.length; k++) delay[order[k]] = 1.4 + (k / order.length) * 7.5 + rand() * .7;
+  W.mode = ROOST; W.roostT0 = W.t;
+}
+function wake() {
+  if (W.mode === ROOST) W.mode = FREE;
+  for (let i = 0; i < N; i++) {
+    if (state[i] === LANDED) { state[i] = WAITING; wakeAt[i] = W.t + .15 + rand() * rand() * 2.6; }
+  }
+}
+
+function setChapter(ch) {
+  if (ch === W.chapter) return;
+  const prev = W.chapter;
+  W.chapter = ch;
+  if (prev === 5) wake();
+  if (prev === 4 && ch !== 4) releaseWord();
+  if (ch === 4) writeWord($('#word').value || lastWord);
+  if (ch === 5) startRoost();
+  if (ch === 3) { wave.autoT = W.t - 3.2; }
+  railLinks.forEach((a, k) => a.classList.toggle('on', k === ch));
+  document.documentElement.classList.toggle('past-hero', ch > 0);
+  hintEl.textContent = HINTS[ch][COARSE ? 1 : 0];
+}
+
+/* ------------------------------------------------------------------ the neighbour lens */
+const LMAX = MAXN * K + 2400;
+const lineInst = new Float32Array(LMAX * 8);
+const dotInst = new Float32Array(512 * 6);
+let lineCount = 0, dotCount = 0;
+const seen = new Uint32Array(MAXN);
+let seenStamp = 1;
+const lens = { i: -1, auto: -1, autoT: -99, outT: 0, px: 0, py: 0, lockT: -99, lx: null, ly: null, ring1: [], ring2: [] };
+function pushLine(a, b, w, al) {
+  if (lineCount >= LMAX) return;
+  const o = lineCount++ * 8;
+  lineInst[o] = px[a]; lineInst[o + 1] = py[a]; lineInst[o + 2] = pz[a];
+  lineInst[o + 3] = px[b]; lineInst[o + 4] = py[b]; lineInst[o + 5] = pz[b];
+  lineInst[o + 6] = w; lineInst[o + 7] = al;
+}
+function pushDot(x, y, z, size, kind, al) {
+  if (dotCount >= 512) return;
+  const o = dotCount++ * 6;
+  dotInst[o] = x; dotInst[o + 1] = y; dotInst[o + 2] = z; dotInst[o + 3] = size; dotInst[o + 4] = kind; dotInst[o + 5] = al;
+}
+function updateLens(now) {
+  lineCount = 0; dotCount = 0;
+  for (let k = rings.length - 1; k >= 0; k--) {
+    const r = rings[k], u = (W.t - r.t0) / 1.1;
+    if (u > 1) { rings.splice(k, 1); continue; }
+    pushDot(r.p[0], r.p[1], r.p[2], 30 + u * 150, 2, (1 - u) * .9);
+  }
+  if (W.chapter !== 2) { lens.i = -1; return; }
+  if (W.showAll) {
+    for (let i = 0; i < N; i++) {
+      if (state[i] !== FLY) continue;
+      for (let q = 0; q < nc[i]; q++) pushLine(i, nbr[i * K + q], .7, .075);
+    }
+  }
+  const vw = innerWidth, vh = innerHeight;
+  let pick = -1;
+  const pointing = now - P.last < 3500 && P.inside;
+  if (pointing) {
+    const cur = lens.i, moved = Math.hypot((P.x - lens.px) * vw, (P.y - lens.py) * vh);
+    if (cur >= 0 && state[cur] === FLY && moved < 26 && W.t - lens.lockT < 2.5) pick = cur;
+    else {
+      const qx = P.x * vw, qy = P.y * vh;
+      let best = 90 * 90;
+      for (let i = 0; i < N; i++) {
+        if (state[i] !== FLY) continue;
+        const dx = sx[i] * vw - qx, dy = sy[i] * vh - qy, d2 = dx * dx + dy * dy;
+        if (d2 < best) { best = d2; pick = i; }
+      }
+      lens.px = P.x; lens.py = P.y; lens.lockT = W.t;
+    }
+  }
+  if (pick < 0) {
+    const a = lens.auto;
+    if (a < 0 || state[a] !== FLY || W.t - lens.autoT > 8 || sx[a] < .05 || sx[a] > .95 || nc[a] < K) {
+      let best = 1e9;
+      for (let i = 0; i < N; i += 3) {
+        if (state[i] !== FLY || nc[i] < K) continue;
+        const dx = sx[i] - W.stats.cx, dy = sy[i] - W.stats.cy, d2 = dx * dx + dy * dy;
+        if (d2 < best) { best = d2; pick = i; }
+      }
+      lens.auto = pick; lens.autoT = W.t;
+    }
+    pick = lens.auto;
+  }
+  lens.i = pick;
+  if (pick < 0) return;
+  seenStamp++;
+  seen[pick] = seenStamp;
+  const ring1 = lens.ring1, ring2 = lens.ring2;
+  ring1.length = 0; ring2.length = 0;
+  for (let q = 0; q < nc[pick]; q++) { const j = nbr[pick * K + q]; ring1.push(j); seen[j] = seenStamp; }
+  for (const j of ring1) for (let q = 0; q < nc[j]; q++) {
+    const m = nbr[j * K + q]; if (seen[m] === seenStamp) continue;
+    seen[m] = seenStamp; ring2.push(m);
+  }
+  if (now - lens.outT > 300) {
+    lens.outT = now;
+    let near = 1e9, far = 0;
+    for (const j of ring1) { const d = Math.hypot(px[j] - px[pick], py[j] - py[pick], pz[j] - pz[pick]); near = Math.min(near, d); far = Math.max(far, d); }
+    lensOut.innerHTML = ring1.length
+      ? `Bird <b>${nf.format(pick + 1)}</b> is watching <b>${ring1.length}</b> birds, the nearest ${near.toFixed(1)} m away and the farthest ${far.toFixed(1)} m. Through them it hears from <b>${ring2.length}</b> more.`
+      : `Bird <b>${nf.format(pick + 1)}</b> has drifted to the edge and has nobody close enough to watch.`;
+  }
+}
+
+/* ------------------------------------------------------------------ the loupe: a spotting scope on one bird */
+const loupe = $('#loupe');
+const lg = loupe.getContext('2d');
+let loupeDirty = false;
+const rgbStr = (c, a) => `rgba(${Math.round(c[0] * 255)},${Math.round(c[1] * 255)},${Math.round(c[2] * 255)},${a})`;
+function birdGlyph(x, y, ang, half, len, wing) {
+  const fs = .45 + .55 * Math.abs(Math.cos(wing * 1.6));
+  const c = Math.cos(ang), s = Math.sin(ang);
+  const P = [[.62, 0], [.2, -.09], [-.32, -fs], [-.14, -.07], [-.62, -.15], [-.62, .15], [-.14, .07], [-.32, fs], [.2, .09]];
+  lg.beginPath();
+  for (let k = 0; k < P.length; k++) {
+    const lx = P[k][0] * half * len, ly = P[k][1] * half;
+    const X = x + lx * c - ly * s, Y = y + lx * s + ly * c;
+    if (k) lg.lineTo(X, Y); else lg.moveTo(X, Y);
+  }
+  lg.closePath();
+  lg.fill();
+}
+function drawLoupe() {
+  const d = W.dpr, vw = innerWidth, vh = innerHeight;
+  if (lens.i < 0) {
+    if (loupeDirty) { lg.setTransform(1, 0, 0, 1, 0, 0); lg.clearRect(0, 0, loupe.width, loupe.height); loupeDirty = false; lens.lx = null; }
+    return;
+  }
+  loupeDirty = true;
+  lg.setTransform(d, 0, 0, d, 0, 0);
+  lg.clearRect(0, 0, vw, vh);
+  const i = lens.i, bx = sx[i] * vw, by = sy[i] * vh, di = sd[i];
+  const R = vw < 760 ? 92 : 124;
+  let far = 4;
+  for (const j of lens.ring1) far = Math.max(far, Math.hypot((sx[j] - sx[i]) * vw, (sy[j] - sy[i]) * vh));
+  const zGoal = clamp(R * .58 / far, 3, 16);
+  lens.z = lens.z ? lens.z + (zGoal - lens.z) * .08 : zGoal;
+  const Z = lens.z;
+  if (lens.lx == null) { lens.lx = bx; lens.ly = by; }
+  lens.lx += (bx - lens.lx) * .3; lens.ly += (by - lens.ly) * .3;
+  const cx = clamp(lens.lx, R + 14, vw - R - 14), cy = clamp(lens.ly, R + 70, vh - R - 70);
+  const u1 = cam.u[1], u2 = cam.u[2];
+  const ppm = (dd) => vh / (2 * dd * cam.tanH);
+  const at = (j) => [cx + (sx[j] * vw - bx) * Z, cy + (sy[j] * vh - by) * Z];
+  const glyph = (j, x, y) => {
+    const sp = Math.hypot(vx[j], vy[j], vz[j]) + 1e-6, scY = -(vy[j] * u1 + vz[j] * u2);
+    birdGlyph(x, y, Math.atan2(scY, vx[j]), Math.min(.8 * ppm(sd[j]) * Z, 13), clamp(Math.hypot(vx[j], scY) / sp, .3, 1), inst[j * INST + 7]);
+  };
+  lg.save();
+  lg.beginPath(); lg.arc(cx, cy, R, 0, Math.PI * 2);
+  const glass = lg.createRadialGradient(cx, cy - R * .3, R * .1, cx, cy, R);
+  glass.addColorStop(0, rgbStr(SKY.mid.map((v, k) => lerp(v, SKY.hor[k], .4)), .96));
+  glass.addColorStop(1, rgbStr(SKY.mid, .96));
+  lg.fillStyle = glass; lg.fill();
+  lg.clip();
+  lg.strokeStyle = rgbStr(CREAM, .16); lg.lineWidth = 1;
+  lg.beginPath(); lg.moveTo(cx - R, cy); lg.lineTo(cx + R, cy); lg.moveTo(cx, cy - R); lg.lineTo(cx, cy + R); lg.stroke();
+  /* birds outside the focal plane are soft shadows; those within four metres of it are sharp */
+  const rr = R / Z + 6;
+  const inFocus = [];
+  lg.fillStyle = rgbStr(INK, .13);
+  for (let j = 0; j < N; j++) {
+    if (state[j] !== FLY || j === i) continue;
+    const dx = sx[j] * vw - bx, dy = sy[j] * vh - by;
+    if (dx > rr || dx < -rr || dy > rr || dy < -rr) continue;
+    if (Math.abs(sd[j] - di) < 4 && seen[j] !== seenStamp) { inFocus.push(j); continue; }
+    if (seen[j] === seenStamp) continue;
+    lg.beginPath(); lg.arc(cx + dx * Z, cy + dy * Z, Math.min(.5 * ppm(sd[j]) * Z, 9), 0, Math.PI * 2); lg.fill();
+  }
+  lg.fillStyle = rgbStr(INK, .8);
+  for (const j of inFocus) { const a = at(j); glyph(j, a[0], a[1]); }
+  /* second-hand links */
+  lg.strokeStyle = rgbStr(CREAM, .26); lg.lineWidth = 1;
+  lg.beginPath();
+  for (const j of lens.ring1) for (let q = 0; q < nc[j]; q++) {
+    const m = nbr[j * K + q]; if (m === i) continue;
+    const a = at(j), b = at(m); lg.moveTo(a[0], a[1]); lg.lineTo(b[0], b[1]);
+  }
+  lg.stroke();
+  lg.fillStyle = rgbStr(INK, .55);
+  for (const m of lens.ring2) { const a = at(m); glyph(m, a[0], a[1]); }
+  /* the seven */
+  lg.strokeStyle = rgbStr(CREAM, .95); lg.lineWidth = 1.4;
+  lg.beginPath();
+  for (const j of lens.ring1) { const b = at(j); lg.moveTo(cx, cy); lg.lineTo(b[0], b[1]); }
+  lg.stroke();
+  lg.fillStyle = rgbStr(INK, 1);
+  for (const j of lens.ring1) { const a = at(j); glyph(j, a[0], a[1]); }
+  lg.fillStyle = rgbStr(SKY.glow, 1);
+  glyph(i, cx, cy);
+  /* distances, set around the inside of the rim */
+  const labs = lens.ring1.map((j) => { const b = at(j); return { j, b, a: Math.atan2(b[1] - cy, b[0] - cx), dist: Math.hypot(px[j] - px[i], py[j] - py[i], pz[j] - pz[i]) }; }).sort((p, q) => p.a - q.a);
+  for (let it = 0; it < 6; it++) for (let k = 0; k < labs.length; k++) {
+    const p = labs[k], q = labs[(k + 1) % labs.length];
+    let gap = q.a - p.a; if (k === labs.length - 1) gap += Math.PI * 2;
+    if (labs.length > 1 && gap < .42) { const push = (.42 - gap) / 2; p.a -= push; q.a += push; }
+  }
+  lg.font = '500 10.5px "DM Mono", ui-monospace, monospace';
+  lg.textAlign = 'center'; lg.textBaseline = 'middle';
+  const LR = R - 20;
+  for (const p of labs) {
+    const tx = cx + Math.cos(p.a) * LR, ty = cy + Math.sin(p.a) * LR;
+    lg.strokeStyle = rgbStr(CREAM, .35); lg.lineWidth = 1;
+    lg.beginPath(); lg.moveTo(p.b[0], p.b[1]); lg.lineTo(cx + Math.cos(p.a) * (LR - 12), cy + Math.sin(p.a) * (LR - 12)); lg.stroke();
+    lg.fillStyle = rgbStr(INK, .5); lg.fillText(p.dist.toFixed(1) + ' m', tx + .7, ty + .7);
+    lg.fillStyle = rgbStr(CREAM, 1); lg.fillText(p.dist.toFixed(1) + ' m', tx, ty);
+  }
+  /* scale bar */
+  const m2 = 2 * ppm(di) * Z, yb = cy + R * .5;
+  lg.strokeStyle = rgbStr(CREAM, .75); lg.lineWidth = 1;
+  lg.beginPath(); lg.moveTo(cx - m2 / 2, yb); lg.lineTo(cx + m2 / 2, yb);
+  lg.moveTo(cx - m2 / 2, yb - 3); lg.lineTo(cx - m2 / 2, yb + 3); lg.moveTo(cx + m2 / 2, yb - 3); lg.lineTo(cx + m2 / 2, yb + 3); lg.stroke();
+  lg.font = '500 9.5px "DM Mono", ui-monospace, monospace';
+  lg.fillStyle = rgbStr(CREAM, .8); lg.fillText('2 m', cx, yb + 11);
+  lg.restore();
+  /* the rim, with a tick every 15 degrees */
+  lg.strokeStyle = rgbStr(CREAM, .95); lg.lineWidth = 1.5;
+  lg.beginPath(); lg.arc(cx, cy, R, 0, Math.PI * 2); lg.stroke();
+  lg.lineWidth = 1;
+  lg.beginPath();
+  for (let k = 0; k < 24; k++) {
+    const a = k * Math.PI / 12, l = k % 6 === 0 ? 9 : 4;
+    lg.moveTo(cx + Math.cos(a) * (R + 3), cy + Math.sin(a) * (R + 3));
+    lg.lineTo(cx + Math.cos(a) * (R + 3 + l), cy + Math.sin(a) * (R + 3 + l));
+  }
+  lg.stroke();
+  lg.font = '500 10px "DM Mono", ui-monospace, monospace';
+  lg.textAlign = 'center'; lg.textBaseline = 'alphabetic';
+  lg.fillStyle = rgbStr(CREAM, .95);
+  lg.fillText(`NO. ${nf.format(i + 1)}  ·  WATCHING ${lens.ring1.length}  ·  ×${Math.round(Z)}`, cx, cy - R - 18);
+  if (Math.hypot(bx - cx, by - cy) > R) {
+    lg.strokeStyle = rgbStr(CREAM, .5); lg.setLineDash([2, 3]);
+    const a = Math.atan2(by - cy, bx - cx);
+    lg.beginPath(); lg.moveTo(cx + Math.cos(a) * R, cy + Math.sin(a) * R); lg.lineTo(bx, by); lg.stroke();
+    lg.setLineDash([]);
+  }
+}
+
+/* ------------------------------------------------------------------ WebGL */
+const gl = canvas.getContext('webgl2', { antialias: true, alpha: false, depth: false, stencil: false, powerPreference: 'high-performance' });
+const R = {};
+function compile(type, src) {
+  const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s);
+  if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s));
+  return s;
+}
+function program(vs, fs) {
+  const p = gl.createProgram();
+  gl.attachShader(p, compile(gl.VERTEX_SHADER, vs)); gl.attachShader(p, compile(gl.FRAGMENT_SHADER, fs));
+  gl.linkProgram(p);
+  if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
+  const u = {}, n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS);
+  for (let i = 0; i < n; i++) { const info = gl.getActiveUniform(p, i); u[info.name] = gl.getUniformLocation(p, info.name); }
+  return { p, u };
+}
+const NOISE = `
+float hash12(vec2 p){ vec3 p3 = fract(vec3(p.xyx) * .1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
+float vnoise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(hash12(i), hash12(i + vec2(1, 0)), f.x), mix(hash12(i + vec2(0, 1)), hash12(i + vec2(1, 1)), f.x), f.y); }
+float fbm(vec2 p){ float s = 0.0, a = .5; mat2 m = mat2(1.6, 1.2, -1.2, 1.6); for (int i = 0; i < 4; i++){ s += a * vnoise(p); p = m * p + vec2(3.1, 1.7); a *= .5; } return s + a * .5; }
+float fbm3(vec2 p){ float s = 0.0, a = .5; mat2 m = mat2(1.6, 1.2, -1.2, 1.6); for (int i = 0; i < 3; i++){ s += a * vnoise(p); p = m * p + vec2(3.1, 1.7); a *= .5; } return s + a; }
+`;
+const SKY_VS = `#version 300 es
+void main(){ vec2 p = vec2(float((gl_VertexID << 1) & 2), float(gl_VertexID & 2)); gl_Position = vec4(p * 2.0 - 1.0, 0.0, 1.0); }`;
+const SKY_FS = `#version 300 es
+precision highp float;
+uniform vec2 u_res; uniform float u_time, u_dpr, u_horizon, u_sunX, u_ga, u_stars;
+uniform vec3 u_zen, u_mid, u_hor, u_glow, u_lit, u_dark, u_ink;
+out vec4 o;
+${NOISE}
+void main(){
+  vec2 frag = gl_FragCoord.xy;
+  vec2 uv = frag / u_res;
+  float yT = 1.0 - uv.y;
+  float asp = u_res.x / u_res.y;
+  float h = u_horizon;
+  float t = clamp((h - yT) / h, 0.0, 1.0);
+  vec3 col = mix(u_hor, u_mid, smoothstep(0.0, 0.45, t));
+  col = mix(col, u_zen, smoothstep(0.32, 1.0, t));
+  vec2 sd = vec2((uv.x - u_sunX) * asp, (yT - h) * 2.6);
+  float g = exp(-length(sd) * 2.3);
+  float band = exp(-abs(yT - h) * 10.0);
+  col += u_glow * (g * .55 + band * .22) * u_ga;
+  // long thin clouds, lit from below by the set sun
+  vec2 cp = vec2(uv.x * asp * 1.05 + u_time * .0032, yT * 5.6);
+  float n = fbm(cp + vec2(fbm3(cp * .6 + 4.3) * .9, 0.0));
+  float cm = smoothstep(.52, .8, n) * smoothstep(.03, .3, t) * (1.0 - smoothstep(.85, 1.0, t) * .6);
+  float lit = clamp(1.15 - t * 1.25 + g * .8, 0.0, 1.0);
+  col = mix(col, mix(u_dark, u_lit, lit), cm * .62);
+  // stars
+  if (u_stars > .01) {
+    vec2 gp = frag / (26.0 * u_dpr);
+    vec2 id = floor(gp), f = fract(gp) - .5;
+    float h1 = hash12(id + 7.13);
+    vec2 off = vec2(hash12(id + 1.7), hash12(id + 9.1)) - .5;
+    float d = length(f - off * .7) * 26.0;
+    float tw = .55 + .45 * sin(u_time * (1.0 + h1 * 3.0) + h1 * 40.0);
+    float s = step(.86, h1) * smoothstep(1.4, 0.0, d) * tw * smoothstep(.3, .95, t) * u_stars * (.45 + h1 * .55) * (1.0 - cm);
+    col += vec3(1.0, .95, .88) * s;
+  }
+  // far shore: a low line of trees, hazy with distance
+  float x = uv.x * asp;
+  float th = .0025, woods = 0.0;
+  if (yT > h - .03) {
+    woods = smoothstep(.40, .66, fbm3(vec2(x * 1.25 + 4.0, 1.7)));
+    float crown = vnoise(vec2(x * 46.0, 3.0)) * .6 + vnoise(vec2(x * 120.0, 5.0)) * .4;
+    th += woods * (.009 + .013 * crown);
+  }
+  vec3 land = mix(u_hor, u_ink, .52 + .08 * woods);
+  if (yT > h - th && yT <= h) col = land;
+  // open water below, mirroring the sky
+  if (yT > h) {
+    float k = (yT - h) / (1.0 - h);
+    vec3 refl = mix(u_hor, u_mid, smoothstep(0.0, .6, k * .9));
+    float gx = (uv.x - u_sunX) * asp;
+    refl += u_glow * u_ga * exp(-abs(gx) * 3.2) * exp(-k * 3.5) * .55;
+    float rip = vnoise(vec2(x * 3.0 + u_time * .05, (yT - h) * 460.0 * (1.0 - k * .5)));
+    refl *= .8 + .2 * rip;
+    if (yT < h + th * .7) refl = mix(refl, land, .8);
+    col = mix(refl, u_ink, clamp(.16 + k * 1.05, 0.0, .94));
+  }
+  col *= 1.0 - .09 * pow(length((uv - .5) * vec2(1.0, .8)) * 1.4, 2.0);
+  col += (hash12(frag + fract(u_time) * 61.0) - .5) / 255.0 * 1.6;
+  o = vec4(col, 1.0);
+}`;
+const BIRD_VS = `#version 300 es
+precision highp float;
+layout(location=0) in vec4 a_local;
+layout(location=1) in vec4 a_pos;
+layout(location=2) in vec3 a_vel;
+layout(location=3) in vec4 a_misc;
+uniform mat4 u_vp; uniform vec3 u_fwd, u_upB; uniform float u_scale; uniform vec2 u_fog;
+out float v_fog; out float v_glint; flat out float v_flag;
+void main(){
+  float flag = a_misc.z, size = a_pos.w;
+  v_fog = 0.0; v_glint = 0.0; v_flag = flag;
+  if (flag > 8.5 || size < .01) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
+  vec3 f = a_vel; float sp = length(f); f = sp > 1e-4 ? f / sp : vec3(1.0, 0.0, 0.0);
+  vec3 r = cross(f, u_upB); float rl = length(r); r = rl > 1e-4 ? r / rl : vec3(0.0, 0.0, 1.0);
+  vec3 u = cross(r, f);
+  float cb = cos(a_misc.y), sb = sin(a_misc.y);
+  vec3 r2 = r * cb - u * sb, u2 = u * cb + r * sb;
+  vec3 l = a_local.xyz;
+  float span = abs(l.z), ang = (a_misc.x + .07) * a_local.w;
+  float ly = span * sin(ang), lz = sign(l.z) * span * cos(ang);
+  float sc = u_scale * size;
+  if (flag > 4.5) sc *= 3.3; else if (flag > .5) sc *= 1.8;
+  vec3 wp = a_pos.xyz + (f * l.x + u2 * ly + r2 * lz) * sc;
+  gl_Position = u_vp * vec4(wp, 1.0);
+  v_fog = smoothstep(u_fog.x, u_fog.y, dot(wp, u_fwd));
+  v_glint = a_misc.w;
+}`;
+const BIRD_FS = `#version 300 es
+precision mediump float;
+in float v_fog; in float v_glint; flat in float v_flag;
+uniform vec3 u_ink, u_fogCol, u_hi, u_glint; uniform float u_dim, u_fogAmt;
+out vec4 o;
+void main(){
+  vec3 c = mix(u_ink, u_fogCol, v_fog * u_fogAmt);
+  if (v_flag > .5 && v_flag < 4.5) c = u_hi;
+  else if (v_flag < .5) c = mix(c, u_fogCol, u_dim);
+  c = mix(c, u_glint, clamp(v_glint, 0.0, 1.0));
+  o = vec4(c, 1.0);
+}`;
+const LINE_VS = `#version 300 es
+precision highp float;
+layout(location=0) in vec2 a_c;
+layout(location=1) in vec3 a_a;
+layout(location=2) in vec3 a_b;
+layout(location=3) in vec2 a_wa;
+uniform mat4 u_vp; uniform vec2 u_res; uniform float u_dpr;
+out float v_a; out float v_s;
+void main(){
+  vec4 A = u_vp * vec4(a_a, 1.0), B = u_vp * vec4(a_b, 1.0);
+  vec2 sa = A.xy / A.w * .5 * u_res, sb = B.xy / B.w * .5 * u_res;
+  vec2 dv = sb - sa; float L = length(dv); vec2 dir = L > 1e-3 ? dv / L : vec2(1.0, 0.0);
+  vec2 n = vec2(-dir.y, dir.x);
+  float w = a_wa.x * u_dpr + 1.0;
+  vec2 p = mix(sa, sb, a_c.x) + n * a_c.y * w * .5;
+  gl_Position = vec4(p / (.5 * u_res), 0.0, 1.0);
+  v_a = a_wa.y; v_s = a_c.y;
+}`;
+const LINE_FS = `#version 300 es
+precision mediump float;
+in float v_a; in float v_s; uniform vec3 u_col; out vec4 o;
+void main(){ o = vec4(u_col, v_a * (1.0 - smoothstep(.45, 1.0, abs(v_s)))); }`;
+const DOT_VS = `#version 300 es
+precision highp float;
+layout(location=0) in vec2 a_c;
+layout(location=1) in vec3 a_p;
+layout(location=2) in vec3 a_k;
+uniform mat4 u_vp; uniform vec2 u_res; uniform float u_dpr;
+out vec2 v_c; flat out float v_kind; out float v_a; out float v_px;
+void main(){
+  vec4 P = u_vp * vec4(a_p, 1.0);
+  float sz = a_k.x * u_dpr;
+  gl_Position = vec4(P.xy / P.w + a_c * sz / u_res, 0.0, 1.0);
+  v_c = a_c; v_kind = a_k.y; v_a = a_k.z; v_px = sz;
+}`;
+const DOT_FS = `#version 300 es
+precision mediump float;
+in vec2 v_c; flat in float v_kind; in float v_a; in float v_px;
+uniform vec3 u_col, u_col2; out vec4 o;
+void main(){
+  float r = length(v_c), aa = 2.5 / v_px, a;
+  vec3 c = u_col;
+  if (v_kind < .5) a = 1.0 - smoothstep(.55 - aa, .55 + aa, r);
+  else { a = 1.0 - smoothstep(0.0, aa * 1.4, abs(r - .86)); if (v_kind > 1.5) c = u_col2; }
+  o = vec4(c, a * v_a);
+}`;
+const REED_VS = `#version 300 es
+precision highp float;
+layout(location=0) in vec2 a_seg;
+layout(location=1) in vec4 a_r0;
+layout(location=2) in vec4 a_r1;
+uniform vec2 u_res; uniform float u_dpr, u_time, u_gust;
+out float v_row; out float v_s; out float v_plume; out float v_side; out float v_seed;
+float H, bend, droop, type;
+vec2 centre(float s){
+  vec2 c = vec2(a_r0.x + bend * H * s * s, s * H - 6.0);
+  if (type < .5) {
+    float k = clamp((s - .7) / .3, 0.0, 1.0);
+    c.x += pow(k, 1.5) * H * .2 * droop;
+    c.y -= k * k * H * .1;
+  }
+  return c;
+}
+void main(){
+  float s = a_seg.x, side = a_seg.y, Wd = a_r0.z;
+  H = a_r0.y; type = a_r1.z;
+  float sway = sin(u_time * .9 + a_r0.x * .012 + a_r0.w) * .55 + sin(u_time * 2.3 + a_r0.x * .031) * .2 + u_gust * (.6 + .4 * sin(a_r0.x * .005 + u_time * .5));
+  bend = a_r1.y + sway * .07 * (1.2 - a_r1.x * .3);
+  droop = sign(bend + .02 * sin(a_r1.w * 40.0));
+  vec2 c = centre(s);
+  vec2 tg = normalize(centre(min(s + .02, 1.0)) - centre(max(s - .02, 0.0)) + vec2(0.0, 1e-4));
+  vec2 nr = vec2(-tg.y, tg.x);
+  float w, plume = 0.0;
+  if (type < .5) {
+    float k = clamp((s - .7) / .3, 0.0, 1.0);
+    plume = smoothstep(.68, .74, s);
+    w = mix(Wd * (1.0 - .7 * s), Wd * 4.6 * sin(3.14159 * pow(k, .55)) + .4, plume);
+  } else {
+    w = Wd * sin(3.14159 * pow(s, .8)) * (1.0 - s * .3);
+  }
+  vec2 p = (c + nr * side * w * .5) * u_dpr;
+  gl_Position = vec4(p / u_res * 2.0 - 1.0, 0.0, 1.0);
+  v_row = a_r1.x; v_s = s; v_plume = plume; v_side = side; v_seed = a_r1.w;
+}`;
+const REED_FS = `#version 300 es
+precision mediump float;
+in float v_row; in float v_s; in float v_plume; in float v_side; in float v_seed;
+uniform vec3 u_ink, u_hor, u_glow; uniform float u_ga;
+out vec4 o;
+void main(){
+  vec3 c = mix(u_ink, u_hor, v_row * .15);
+  // the plume is a loose, feathery panicle that lets the last light through
+  float strands = .5 + .5 * sin(v_s * 210.0 + v_side * 4.0 + v_seed * 50.0) * sin(v_s * 71.0 - v_side * 2.0 + v_seed * 9.0);
+  float soft = 1.0 - smoothstep(.25, 1.0, abs(v_side));
+  float a = mix(1.0, soft * (.45 + .45 * strands), v_plume);
+  c = mix(c, u_glow, v_plume * .16 * u_ga * (1.0 - v_row * .3));
+  c *= .82 + .18 * v_s;
+  o = vec4(c, a);
+}`;
+
+function birdMesh() {
+  const v = [];
+  const tri = (a, b, c) => v.push(...a, ...b, ...c);
+  const body = [[.62, 0], [.26, .1], [-.28, .075], [-.62, .15], [-.62, -.15], [-.28, -.075], [.26, -.1]];
+  for (let k = 0; k < body.length; k++) {
+    const a = body[k], b = body[(k + 1) % body.length];
+    tri([0, 0, 0, 0], [a[0], 0, a[1], 0], [b[0], 0, b[1], 0]);
+  }
+  for (const s of [1, -1]) {
+    const rf = [.2, 0, .09 * s, 0], rb = [-.14, 0, .075 * s, 0], ef = [.16, 0, .46 * s, .75], eb = [-.18, 0, .42 * s, .75], tip = [-.34, 0, 1 * s, 1];
+    tri(rf, rb, eb); tri(rf, eb, ef); tri(ef, eb, tip);
+  }
+  return new Float32Array(v);
+}
+
+let reedCount = 0, reedData = null;
+function buildReeds(w, h) {
+  const out = [];
+  const base = Math.min(h, w * 1.1);
+  const rows = [
+    { row: 2, gap: 5, h: [.045, .09], w: [.8, 1.4] },
+    { row: 1, gap: 7.5, h: [.065, .125], w: [1.1, 1.9] },
+    { row: 0, gap: 11, h: [.085, .18], w: [1.6, 2.7] },
+  ];
+  const rs = seed; seed = 77;
+  for (const r of rows) {
+    let x = -24;
+    while (x < w + 24) {
+      const type = rand() < .6 ? 0 : 1;
+      const hh = lerp(r.h[0], r.h[1], Math.pow(rand(), 1.4)) * base * (type ? .72 : 1);
+      out.push(x, hh, lerp(r.w[0], r.w[1], rand()) * (type ? 1.35 : 1), rand() * 6.283, r.row, (rand() - .5) * (type ? 1.3 : .3), type, rand());
+      x += r.gap * (.4 + rand() * 1.2);
+    }
+  }
+  seed = rs;
+  reedData = new Float32Array(out);
+  reedCount = out.length / 8;
+  if (gl) { gl.bindBuffer(gl.ARRAY_BUFFER, R.reedBuf); gl.bufferData(gl.ARRAY_BUFFER, reedData, gl.STATIC_DRAW); }
+}
+
+let meshCount = 0;
+const REED_SEGS = 26;
+function initGL() {
+  R.sky = program(SKY_VS, SKY_FS);
+  R.bird = program(BIRD_VS, BIRD_FS);
+  R.line = program(LINE_VS, LINE_FS);
+  R.dot = program(DOT_VS, DOT_FS);
+  R.reed = program(REED_VS, REED_FS);
+  R.empty = gl.createVertexArray();
+
+  const mesh = birdMesh(); meshCount = mesh.length / 4;
+  R.birdVao = gl.createVertexArray(); gl.bindVertexArray(R.birdVao);
+  const mb = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, mb); gl.bufferData(gl.ARRAY_BUFFER, mesh, gl.STATIC_DRAW);
+  gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 4, gl.FLOAT, false, 16, 0);
+  R.birdBuf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, R.birdBuf); gl.bufferData(gl.ARRAY_BUFFER, inst.byteLength, gl.DYNAMIC_DRAW);
+  const sB = INST * 4;
+  gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 4, gl.FLOAT, false, sB, 0); gl.vertexAttribDivisor(1, 1);
+  gl.enableVertexAttribArray(2); gl.vertexAttribPointer(2, 3, gl.FLOAT, false, sB, 16); gl.vertexAttribDivisor(2, 1);
+  gl.enableVertexAttribArray(3); gl.vertexAttribPointer(3, 4, gl.FLOAT, false, sB, 28); gl.vertexAttribDivisor(3, 1);
+
+  R.lineVao = gl.createVertexArray(); gl.bindVertexArray(R.lineVao);
+  const lc = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, lc); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([0, -1, 0, 1, 1, -1, 1, 1]), gl.STATIC_DRAW);
+  gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 8, 0);
+  R.lineBuf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, R.lineBuf); gl.bufferData(gl.ARRAY_BUFFER, lineInst.byteLength, gl.DYNAMIC_DRAW);
+  gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 32, 0); gl.vertexAttribDivisor(1, 1);
+  gl.enableVertexAttribArray(2); gl.vertexAttribPointer(2, 3, gl.FLOAT, false, 32, 12); gl.vertexAttribDivisor(2, 1);
+  gl.enableVertexAttribArray(3); gl.vertexAttribPointer(3, 2, gl.FLOAT, false, 32, 24); gl.vertexAttribDivisor(3, 1);
+
+  R.dotVao = gl.createVertexArray(); gl.bindVertexArray(R.dotVao);
+  const dc = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, dc); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
+  gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 8, 0);
+  R.dotBuf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, R.dotBuf); gl.bufferData(gl.ARRAY_BUFFER, dotInst.byteLength, gl.DYNAMIC_DRAW);
+  gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 24, 0); gl.vertexAttribDivisor(1, 1);
+  gl.enableVertexAttribArray(2); gl.vertexAttribPointer(2, 3, gl.FLOAT, false, 24, 12); gl.vertexAttribDivisor(2, 1);
+
+  R.reedVao = gl.createVertexArray(); gl.bindVertexArray(R.reedVao);
+  const seg = [];
+  for (let k = 0; k <= REED_SEGS; k++) { const s = k / REED_SEGS; seg.push(s, -1, s, 1); }
+  const rb = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, rb); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(seg), gl.STATIC_DRAW);
+  gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 8, 0);
+  R.reedBuf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, R.reedBuf);
+  gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 4, gl.FLOAT, false, 32, 0); gl.vertexAttribDivisor(1, 1);
+  gl.enableVertexAttribArray(2); gl.vertexAttribPointer(2, 4, gl.FLOAT, false, 32, 16); gl.vertexAttribDivisor(2, 1);
+  gl.bindVertexArray(null);
+}
+
+const UP_B = (() => { const a = 22 * Math.PI / 180; return [0, Math.cos(a), Math.sin(a)]; })();
+let gust = 0;
+function render(time) {
+  const w = canvas.width, h = canvas.height;
+  gl.viewport(0, 0, w, h);
+  gl.disable(gl.BLEND);
+  const sunX = innerWidth < 760 ? .62 : .74;
+
+  let p = R.sky; gl.useProgram(p.p);
+  gl.uniform2f(p.u.u_res, w, h); gl.uniform1f(p.u.u_time, time); gl.uniform1f(p.u.u_dpr, W.dpr);
+  gl.uniform1f(p.u.u_horizon, cam.horizon); gl.uniform1f(p.u.u_sunX, sunX);
+  gl.uniform1f(p.u.u_ga, SKY.ga); gl.uniform1f(p.u.u_stars, SKY.stars);
+  gl.uniform3fv(p.u.u_zen, SKY.zen); gl.uniform3fv(p.u.u_mid, SKY.mid); gl.uniform3fv(p.u.u_hor, SKY.hor);
+  gl.uniform3fv(p.u.u_glow, SKY.glow); gl.uniform3fv(p.u.u_lit, SKY.lit); gl.uniform3fv(p.u.u_dark, SKY.dark); gl.uniform3fv(p.u.u_ink, INK);
+  gl.bindVertexArray(R.empty); gl.drawArrays(gl.TRIANGLES, 0, 3);
+
+  p = R.bird; gl.useProgram(p.p);
+  gl.uniformMatrix4fv(p.u.u_vp, false, cam.vp);
+  gl.uniform3fv(p.u.u_fwd, cam.f); gl.uniform3fv(p.u.u_upB, UP_B);
+  gl.uniform1f(p.u.u_scale, SMALL ? .95 : .8); gl.uniform2f(p.u.u_fog, 200, 560);
+  gl.uniform3fv(p.u.u_ink, INK); gl.uniform3fv(p.u.u_fogCol, SKY.mid); gl.uniform3fv(p.u.u_hi, CREAM); gl.uniform3fv(p.u.u_glint, SKY.glow);
+  gl.uniform1f(p.u.u_fogAmt, .55); gl.uniform1f(p.u.u_dim, lens.i >= 0 ? .22 : 0);
+  gl.bindVertexArray(R.birdVao);
+  gl.bindBuffer(gl.ARRAY_BUFFER, R.birdBuf); gl.bufferSubData(gl.ARRAY_BUFFER, 0, inst, 0, (N + 1) * INST);
+  gl.drawArraysInstanced(gl.TRIANGLES, 0, meshCount, N + 1);
+
+  gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+  if (lineCount) {
+    p = R.line; gl.useProgram(p.p);
+    gl.uniformMatrix4fv(p.u.u_vp, false, cam.vp); gl.uniform2f(p.u.u_res, w, h); gl.uniform1f(p.u.u_dpr, W.dpr); gl.uniform3fv(p.u.u_col, CREAM);
+    gl.bindVertexArray(R.lineVao);
+    gl.bindBuffer(gl.ARRAY_BUFFER, R.lineBuf); gl.bufferSubData(gl.ARRAY_BUFFER, 0, lineInst, 0, lineCount * 8);
+    gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, lineCount);
+  }
+  if (dotCount) {
+    p = R.dot; gl.useProgram(p.p);
+    gl.uniformMatrix4fv(p.u.u_vp, false, cam.vp); gl.uniform2f(p.u.u_res, w, h); gl.uniform1f(p.u.u_dpr, W.dpr);
+    gl.uniform3fv(p.u.u_col, CREAM); gl.uniform3fv(p.u.u_col2, SKY.glow);
+    gl.bindVertexArray(R.dotVao);
+    gl.bindBuffer(gl.ARRAY_BUFFER, R.dotBuf); gl.bufferSubData(gl.ARRAY_BUFFER, 0, dotInst, 0, dotCount * 6);
+    gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, dotCount);
+  }
+  gl.disable(gl.BLEND);
+
+  gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+  p = R.reed; gl.useProgram(p.p);
+  gl.uniform2f(p.u.u_res, w, h); gl.uniform1f(p.u.u_dpr, W.dpr); gl.uniform1f(p.u.u_time, time); gl.uniform1f(p.u.u_gust, gust);
+  gl.uniform3fv(p.u.u_ink, INK); gl.uniform3fv(p.u.u_hor, SKY.hor); gl.uniform3fv(p.u.u_glow, SKY.glow); gl.uniform1f(p.u.u_ga, SKY.ga);
+  gl.bindVertexArray(R.reedVao);
+  gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, (REED_SEGS + 1) * 2, reedCount);
+  gl.disable(gl.BLEND);
+  gl.bindVertexArray(null);
+}
+
+/* ------------------------------------------------------------------ sound: wind, wings, and the roost */
+const Sound = {
+  ctx: null, on: false, n: null, chat: 0,
+  init() {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return false;
+    const ctx = new AC(); this.ctx = ctx;
+    const master = ctx.createGain(); master.gain.value = 0;
+    const comp = ctx.createDynamicsCompressor(); comp.threshold.value = -16; comp.ratio.value = 3;
+    master.connect(comp); comp.connect(ctx.destination);
+    const len = ctx.sampleRate * 3;
+    const white = ctx.createBuffer(1, len, ctx.sampleRate), brown = ctx.createBuffer(1, len, ctx.sampleRate);
+    const wd = white.getChannelData(0), bd = brown.getChannelData(0);
+    let last = 0;
+    for (let i = 0; i < len; i++) { const r = Math.random() * 2 - 1; wd[i] = r; last = (last + .02 * r) / 1.02; bd[i] = last * 3.5; }
+    const wind = ctx.createBufferSource(); wind.buffer = brown; wind.loop = true;
+    const wf = ctx.createBiquadFilter(); wf.type = 'lowpass'; wf.frequency.value = 420; wf.Q.value = .4;
+    const wg = ctx.createGain(); wg.gain.value = .34;
+    wind.connect(wf); wf.connect(wg); wg.connect(master); wind.start();
+    const lfo = ctx.createOscillator(); lfo.frequency.value = .06; const lg = ctx.createGain(); lg.gain.value = 200;
+    lfo.connect(lg); lg.connect(wf.frequency); lfo.start();
+    const rush = ctx.createBufferSource(); rush.buffer = white; rush.loop = true;
+    const rf = ctx.createBiquadFilter(); rf.type = 'bandpass'; rf.frequency.value = 1000; rf.Q.value = .55;
+    const rl = ctx.createBiquadFilter(); rl.type = 'lowpass'; rl.frequency.value = 3600;
+    const rg = ctx.createGain(); rg.gain.value = 0;
+    const pan = ctx.createStereoPanner ? ctx.createStereoPanner() : null;
+    rush.connect(rf); rf.connect(rl); rl.connect(rg);
+    if (pan) { rg.connect(pan); pan.connect(master); } else rg.connect(master);
+    rush.start();
+    const flut = ctx.createOscillator(); flut.frequency.value = 12; const fg = ctx.createGain(); fg.gain.value = 0;
+    flut.connect(fg); fg.connect(rg.gain); flut.start();
+    this.n = { master, wf, rg, rf, pan, fg, white };
+    return true;
+  },
+  async toggle() {
+    if (!this.ctx && !this.init()) return;
+    const t = this.ctx.currentTime;
+    if (this.on) {
+      this.on = false;
+      this.n.master.gain.setTargetAtTime(0, t, .15);
+    } else {
+      try { await this.ctx.resume(); } catch (e) { return; }
+      this.on = true;
+      this.n.master.gain.setTargetAtTime(.9, this.ctx.currentTime, .4);
+    }
+    soundBtn.setAttribute('aria-pressed', String(this.on));
+    soundBtn.querySelector('.lbl').textContent = this.on ? 'Sound on' : 'Sound off';
+  },
+  update(dt) {
+    if (!this.on) return;
+    const t = this.ctx.currentTime, s = W.stats;
+    const near = F.on ? .35 : 0;
+    const level = clamp(s.rush + near, 0, 1) * (s.flying / Math.max(1, N));
+    this.n.rg.gain.setTargetAtTime(.025 + level * .5, t, .15);
+    this.n.fg.gain.setTargetAtTime(level * .1, t, .25);
+    this.n.rf.frequency.setTargetAtTime(650 + level * 1500, t, .25);
+    if (this.n.pan) this.n.pan.pan.setTargetAtTime(clamp((s.cx - .5) * 1.6, -.9, .9), t, .3);
+    const roost = s.landed / Math.max(1, N);
+    this.chat += dt * (roost * 34 + (W.chapter >= 4 ? 1.2 : .5));
+    while (this.chat > 1) { this.chat -= 1; this.call(t + Math.random() * .08, roost); }
+  },
+  call(when, roost) {
+    const ctx = this.ctx, g = ctx.createGain(), pan = ctx.createStereoPanner ? ctx.createStereoPanner() : null;
+    const out = pan || g;
+    if (pan) { g.connect(pan); pan.pan.value = (Math.random() * 2 - 1) * .85; }
+    out.connect(this.n.master);
+    const vol = (.018 + Math.random() * .03) * (.4 + roost * .8);
+    const kind = Math.random();
+    if (kind < .6) {
+      const o = ctx.createOscillator(); o.type = 'sine';
+      const f0 = 2200 + Math.random() * 2600, dur = .05 + Math.random() * .16;
+      o.frequency.setValueAtTime(f0, when);
+      o.frequency.exponentialRampToValueAtTime(f0 * (.55 + Math.random() * 1.1), when + dur);
+      if (Math.random() < .35) { const m = ctx.createOscillator(), mg = ctx.createGain(); m.frequency.value = 30 + Math.random() * 60; mg.gain.value = 250 + Math.random() * 500; m.connect(mg); mg.connect(o.frequency); m.start(when); m.stop(when + dur + .02); }
+      g.gain.setValueAtTime(0, when); g.gain.linearRampToValueAtTime(vol, when + .008); g.gain.exponentialRampToValueAtTime(.0001, when + dur);
+      o.connect(g); o.start(when); o.stop(when + dur + .02);
+    } else {
+      const reps = 3 + (Math.random() * 5 | 0);
+      const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 2800 + Math.random() * 2400; bp.Q.value = 4;
+      bp.connect(g); g.gain.value = vol * 1.6;
+      for (let k = 0; k < reps; k++) {
+        const s = ctx.createBufferSource(); s.buffer = this.n.white;
+        const cg = ctx.createGain(); const at = when + k * (.018 + Math.random() * .01);
+        cg.gain.setValueAtTime(0, at); cg.gain.linearRampToValueAtTime(1, at + .002); cg.gain.exponentialRampToValueAtTime(.001, at + .012);
+        s.connect(cg); cg.connect(bp); s.start(at, Math.random() * 2, .02);
+      }
+    }
+  },
+  swoosh() {
+    if (!this.on) return;
+    const ctx = this.ctx, t = ctx.currentTime;
+    const s = ctx.createBufferSource(); s.buffer = this.n.white;
+    const f = ctx.createBiquadFilter(); f.type = 'bandpass'; f.Q.value = 1.2;
+    f.frequency.setValueAtTime(3200, t); f.frequency.exponentialRampToValueAtTime(260, t + .8);
+    const g = ctx.createGain(); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.55, t + .45); g.gain.exponentialRampToValueAtTime(.001, t + 1.0);
+    s.connect(f); f.connect(g); g.connect(this.n.master); s.start(t, Math.random(), 1.1);
+  },
+};
+
+/* ------------------------------------------------------------------ the page around it */
+const soundBtn = $('#sound');
+const hintEl = $('#hHint');
+const lensOut = $('#lensOut');
+const waveOut = $('#waveOut');
+const roostOut = $('#roostOut');
+const hN = $('#hN'), hO = $('#hO'), hV = $('#hV');
+const HINTS = [
+  ['Move through the flock. You are the falcon.', 'Drag across the sky. You are the falcon.'],
+  ['Drag a rule to zero and watch what the flock loses.', 'Drag a rule to zero and watch what the flock loses.'],
+  ['Point at a bird to see who it is watching.', 'Tap a bird to see who it is watching.'],
+  ['Click the sky to send the falcon in.', 'Tap the sky to send the falcon in.'],
+  ['Type a word, then press Write it.', 'Type a word, then press Write it.'],
+  ['Scroll back up to wake them.', 'Scroll back up to wake them.'],
+];
+function setCount() { $$('.js-n').forEach((el) => { el.textContent = nf.format(N); }); }
+setCount();
+
+const PRESETS = { murmuration: [1, 1, 1], swarm: [1.3, .05, 1.7], scatter: [1.8, 1, 0] };
+const sliders = { sep: $('#r-sep'), ali: $('#r-ali'), coh: $('#r-coh') };
+const outs = { sep: $('#o-sep'), ali: $('#o-ali'), coh: $('#o-coh') };
+function syncSlider(k) {
+  const el = sliders[k], v = +el.value;
+  el.style.setProperty('--p', (v - +el.min) / (+el.max - +el.min) * 100 + '%');
+  outs[k].textContent = v.toFixed(2) + '×';
+}
+for (const k of Object.keys(sliders)) {
+  syncSlider(k);
+  sliders[k].addEventListener('input', () => { syncSlider(k); $$('[data-preset]').forEach((b) => b.setAttribute('aria-pressed', 'false')); });
+}
+$$('[data-preset]').forEach((b) => b.addEventListener('click', () => {
+  const v = PRESETS[b.dataset.preset];
+  ['sep', 'ali', 'coh'].forEach((k, q) => { sliders[k].value = v[q]; syncSlider(k); });
+  $$('[data-preset]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+}));
+const linksBtn = $('#links');
+linksBtn.addEventListener('click', () => { W.showAll = !W.showAll; linksBtn.setAttribute('aria-pressed', String(W.showAll)); });
+$('#writeForm').addEventListener('submit', (e) => { e.preventDefault(); writeWord($('#word').value); });
+$('#release').addEventListener('click', releaseWord);
+$('#again').addEventListener('click', () => story.scrollTo({ top: 0, behavior: REDUCED ? 'auto' : 'smooth' }));
+soundBtn.addEventListener('click', () => Sound.toggle());
+
+const setPointer = (e) => { P.x = e.clientX / innerWidth; P.y = e.clientY / innerHeight; P.last = performance.now(); P.inside = true; P.touch = e.pointerType === 'touch'; };
+addEventListener('pointermove', setPointer, { passive: true });
+addEventListener('pointerdown', (e) => {
+  setPointer(e);
+  if (W.chapter !== 3 || e.button > 0) return;
+  if (e.target.closest && e.target.closest('a,button,input,label,form,.card,.top,.rail')) return;
+  wave.userT = W.t;
+  strike(P.x, P.y);
+});
+document.documentElement.addEventListener('mouseleave', () => { P.inside = false; });
+addEventListener('pointerup', (e) => { if (e.pointerType === 'touch') P.last = performance.now() - 2000; });
+document.addEventListener('visibilitychange', () => {
+  if (!Sound.ctx) return;
+  if (document.hidden) Sound.ctx.suspend(); else if (Sound.on) Sound.ctx.resume();
+});
+
+function readScroll() {
+  const vh = innerHeight, mid = vh * .5;
+  let idx = 0, local = 0;
+  for (let k = 0; k < sections.length; k++) {
+    const r = sections[k].getBoundingClientRect();
+    if (r.top <= mid && r.bottom > mid) { idx = k; local = (mid - r.top) / r.height; break; }
+    if (k === sections.length - 1 && r.bottom <= mid) { idx = k; local = 1; }
+  }
+  const last = sections.length - 1;
+  W.dusk = idx < last ? idx + sstep(.55, 1, local) : last + sstep(.62, 1, local);
+  setChapter(idx);
+}
+
+let chromeDark = true;
+let hudT = 0;
+function updateText(now) {
+  const dark = W.dusk < 1.55;
+  if (dark !== chromeDark) { chromeDark = dark; document.documentElement.style.setProperty('--chrome', dark ? 'var(--ink)' : 'var(--cream)'); }
+  if (now - hudT < 220) return;
+  hudT = now;
+  const s = W.stats;
+  hN.textContent = nf.format(N);
+  hO.textContent = s.flying ? s.order.toFixed(2) : '–';
+  hV.textContent = s.flying ? s.speed.toFixed(1) : '0';
+  if (W.chapter === 3) {
+    if (wave.hit === 0) waveOut.textContent = 'Missed. Aim for the flock itself.';
+    else if (wave.count > 0) {
+      const busy = W.t - wave.last < .5;
+      waveOut.innerHTML = `${busy ? 'Turning now' : 'Last strike'}: <b>${nf.format(wave.count)}</b> birds turned in <b>${(wave.last - wave.t0).toFixed(1)} s</b>, about ${Math.round(wave.count / N * 100)}% of the flock.`;
+    }
+  }
+  if (W.chapter === 5 || s.landed > 0) {
+    roostOut.innerHTML = s.landed === 0
+      ? 'The flock is still in the air.'
+      : s.landed >= N - 2
+        ? `All <b>${nf.format(N)}</b> starlings are down in the reeds.`
+        : `<b>${nf.format(s.landed)}</b> of ${nf.format(N)} starlings are down in the reeds.`;
+  }
+}
+
+/* ------------------------------------------------------------------ main loop */
+let last = performance.now(), ema = 16, perfT = 0, glOK = !!gl;
+function easeRules(dt) {
+  const useUser = W.chapter === 1;
+  const k = 1 - Math.exp(-dt * 1.6);
+  for (const key of ['sep', 'ali', 'coh']) {
+    goalS[key] = useUser ? +sliders[key].value : 1;
+    S[key] += (goalS[key] - S[key]) * k;
+  }
+}
+function autoStrike() {
+  if (W.chapter !== 3 || F.strike) return;
+  if (W.t - wave.userT < 9 || W.t - wave.autoT < 6.5) return;
+  wave.autoT = W.t;
+  let pick = -1;
+  for (let tries = 0; tries < 40 && pick < 0; tries++) { const i = (rand() * N) | 0; if (state[i] === FLY && sx[i] > .5 && sx[i] < .9 && sy[i] > .15 && sy[i] < cam.horizon - .08) pick = i; }
+  if (pick >= 0) strike(sx[pick], sy[pick]);
+}
+function tick(dt, now) {
+  readScroll();
+  mixPalette(W.dusk);
+  easeRules(dt);
+  updateStage(dt);
+  autoStrike();
+  updateFalcon(dt, now);
+  const sub = dt > 1 / 40 ? 2 : 1;
+  for (let k = 0; k < sub; k++) step(dt / sub);
+  updateLens(now);
+  gust = .5 + .5 * Math.sin(W.t * .21) * Math.sin(W.t * .053 + 1);
+  Sound.update(dt);
+  updateText(now);
+}
+let gap = 16, simAcc = 0;
+function frame(now) {
+  const raw = now - last;
+  const dt = clamp(raw / 1000, 1 / 240, 1 / 20);
+  last = now;
+  const w0 = performance.now();
+  // the flock thinks at most ~75 times a second; faster screens just redraw
+  simAcc = Math.min(simAcc + dt, 1 / 20);
+  if (simAcc >= 1 / 75) { tick(REDUCED ? simAcc * .6 : simAcc, now); simAcc = 0; }
+  if (glOK) render(now / 1000);
+  drawLoupe();
+  // only shed birds when our own work is what makes frames late, not a throttled background tab
+  ema = lerp(ema, performance.now() - w0, .05);
+  gap = lerp(gap, raw, .05);
+  if (now - perfT > 2000) {
+    perfT = now;
+    if (ema > 13 && gap > 24 && gap < 60 && N > 1800) { N = Math.max(1800, Math.round(N * .82 / 100) * 100); setCount(); }
+  }
+  requestAnimationFrame(frame);
+}
+
+function resize() {
+  const w = innerWidth, h = innerHeight;
+  let dpr = Math.min(devicePixelRatio || 1, 2);
+  if (w * h * dpr * dpr > 4.2e6) dpr = Math.sqrt(4.2e6 / (w * h));
+  W.dpr = dpr;
+  canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
+  setCamera(w, h);
+  buildReeds(w, h);
+  measureColumn();
+  loupe.width = Math.round(w * dpr); loupe.height = Math.round(h * dpr);
+}
+let rzT = 0;
+addEventListener('resize', () => {
+  clearTimeout(rzT);
+  rzT = setTimeout(() => { resize(); if (W.mode === WORD) writeWord(lastWord); }, 120);
+});
+
+function boot() {
+  if (glOK) {
+    try { initGL(); } catch (err) { glOK = false; console.error(err); }
+  }
+  if (!glOK) {
+    document.documentElement.classList.add('no-gl');
+    $('.hud-stats').textContent = 'This browser cannot draw the flock: WebGL 2 is switched off.';
+  }
+  resize();
+  W.stage = stageFor(0).slice();
+  updateStage(0);
+  initFlock();
+  for (let k = 0; k < 45; k++) { updateStage(1 / 60); step(1 / 60); }
+  readScroll();
+  hintEl.textContent = HINTS[0][COARSE ? 1 : 0];
+  railLinks[0].classList.add('on');
+  try { story.focus({ preventScroll: true }); } catch (e) { /* older browsers */ }
+  last = performance.now();
+  requestAnimationFrame(frame);
+}
+
+const fontReady = document.fonts && document.fonts.load
+  ? Promise.race([document.fonts.load('italic 600 120px "Bodoni Moda"'), new Promise((r) => setTimeout(r, 1500))])
+  : Promise.resolve();
+boot();
+fontReady.then(() => { if (W.mode === WORD) writeWord(lastWord); });
+
+/* test hook */
+window.MURM = {
+  W, F, S, P, wave, lens, cam, stats: W.stats, sx, sy, state, BASE,
+  get N() { return N; },
+  set N(v) { N = clamp(v | 0, 100, MAXN); setCount(); },
+  advance(n = 60, dt = 1 / 60) { let now = performance.now(); for (let k = 0; k < n; k++) { now += dt * 1000; tick(dt, now); } if (glOK) render(now / 1000); drawLoupe(); },
+  loupe: () => loupe.toDataURL('image/png'),
+  shot(q = .82) { if (glOK) render(performance.now() / 1000); return canvas.toDataURL('image/jpeg', q); },
+  strike, writeWord, releaseWord,
+};
+})();
+</script>
